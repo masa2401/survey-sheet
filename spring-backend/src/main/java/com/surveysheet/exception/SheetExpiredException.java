@@ -1,14 +1,14 @@
 package com.surveysheet.exception;
 
-public class SheetExpiredException extends RuntimeException {
-  private final long expiryDays;
+import lombok.Getter;
 
-  public SheetExpiredException(String message, long expiryDays) {
+/** シートの期限が切れている（410）。画面に出すため、今の設定の期限の日数を持つ */
+@Getter
+public class SheetExpiredException extends RuntimeException {
+  private final int expiryDays;
+
+  public SheetExpiredException(String message, int expiryDays) {
     super(message);
     this.expiryDays = expiryDays;
-  }
-
-  public long getExpiryDays() {
-    return expiryDays;
   }
 }

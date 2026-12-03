@@ -7,23 +7,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.util.Map;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.surveysheet.exception.StartupException;
 import com.surveysheet.exception.TooManyRequestsException;
 
 class SaveRateLimiterTest {
 
-  private SaveRateLimiter limiter;
-
-  @BeforeEach
-  void setUp() {
-    limiter = new SaveRateLimiter();
-    ReflectionTestUtils.setField(limiter, "maxRequests", 2);
-    ReflectionTestUtils.setField(limiter, "windowSeconds", 1L);
-  }
+  private final SaveRateLimiter limiter = new SaveRateLimiter("2", "1s");
 
   @Test
   @DisplayName("上限回数以内であれば例外は発生しない")
@@ -78,6 +73,19 @@ class SaveRateLimiterTest {
   }
 
   @Test
+  @DisplayName("上限が 0 なら数えず、記録も持たない")
+  void zeroDisablesLimit() {
+    SaveRateLimiter disabled = new SaveRateLimiter("0", "10m");
+
+    assertThatCode(() -> {
+      for (int i = 0; i < 100; i++) {
+        disabled.checkAndRecord("1.2.3.4");
+      }
+    }).doesNotThrowAnyException();
+    assertThat(history(disabled)).isEmpty();
+  }
+
+  @Test
   @DisplayName("定期削除：ウィンドウを過ぎた記録はクライアントごと削除される")
   void removeExpiredRecords_removesClientsOutsideWindow() {
     limiter.checkAndRecord("1.2.3.4");
@@ -85,7 +93,7 @@ class SaveRateLimiterTest {
     // ウィンドウ（1秒）より後の時刻を基準に削除する
     limiter.removeExpiredRecordsAt(Instant.now().plusSeconds(2));
 
-    assertThat(history()).doesNotContainKey("1.2.3.4");
+    assertThat(history(limiter)).doesNotContainKey("1.2.3.4");
   }
 
   @Test
@@ -95,11 +103,36 @@ class SaveRateLimiterTest {
 
     limiter.removeExpiredRecordsAt(Instant.now());
 
-    assertThat(history()).containsKey("1.2.3.4");
+    assertThat(history(limiter)).containsKey("1.2.3.4");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "-1", "abc", "" })
+  @DisplayName("上限が 0 以上の整数でなければ、起動を止める")
+  void rejectsInvalidMaxSheets(String value) {
+    assertThatThrownBy(() -> new SaveRateLimiter(value, "10m"))
+        .isInstanceOf(StartupException.class)
+        .hasMessageStartingWith("RATE_LIMIT_MAX_SHEETS は 0 以上の整数にしてください");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "30s", "10m", "1h" })
+  @DisplayName("時間の幅は、整数と単位（s・m・h）で書いた値を受け付ける")
+  void acceptsWindow(String value) {
+    assertThatCode(() -> new SaveRateLimiter("1", value)).doesNotThrowAnyException();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "600", "0m", "10d", "1h30m", "abc", "", "99999999999999999999h" })
+  @DisplayName("時間の幅が、単位の無い値・0・読めない値なら、起動を止める")
+  void rejectsInvalidWindow(String value) {
+    assertThatThrownBy(() -> new SaveRateLimiter("1", value))
+        .isInstanceOf(StartupException.class)
+        .hasMessageStartingWith("RATE_LIMIT_WINDOW は「10m」「1h」のように");
   }
 
   @SuppressWarnings("unchecked")
-  private Map<String, ?> history() {
-    return (Map<String, ?>) ReflectionTestUtils.getField(limiter, "history");
+  private static Map<String, ?> history(SaveRateLimiter target) {
+    return (Map<String, ?>) ReflectionTestUtils.getField(target, "history");
   }
 }

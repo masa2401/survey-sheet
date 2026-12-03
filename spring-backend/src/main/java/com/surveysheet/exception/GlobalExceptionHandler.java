@@ -1,6 +1,6 @@
 package com.surveysheet.exception;
 
-import java.util.NoSuchElementException;
+import java.net.URI;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -15,26 +15,53 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import lombok.extern.slf4j.Slf4j;
-import software.amazon.awssdk.services.s3.model.S3Exception;
 
+/** フロントが動きを変えるエラーには type を付ける。それ以外は about:blank のまま */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-  @ExceptionHandler(NoSuchElementException.class)
-  public ResponseEntity<ProblemDetail> handleNotFound(NoSuchElementException e) {
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
-    return ResponseEntity
-        .status(HttpStatus.NOT_FOUND)
-        .body(body);
+  private static final URI VERSION_MISMATCH = URI.create("/problems/version-mismatch");
+  private static final URI IDEMPOTENCY_KEY_CONFLICT = URI.create("/problems/idempotency-key-conflict");
+  private static final URI SHEET_EXPIRED = URI.create("/problems/sheet-expired");
+  private static final URI SHEET_NOT_FOUND = URI.create("/problems/sheet-not-found");
+  private static final URI RATE_LIMITED = URI.create("/problems/rate-limited");
+
+  @ExceptionHandler(VersionMismatchException.class)
+  public ResponseEntity<ProblemDetail> handleVersionMismatch(VersionMismatchException e) {
+    return problem(HttpStatus.CONFLICT, VERSION_MISMATCH, e.getMessage());
+  }
+
+  @ExceptionHandler(IdempotencyKeyConflictException.class)
+  public ResponseEntity<ProblemDetail> handleIdempotencyKeyConflict(IdempotencyKeyConflictException e) {
+    return problem(HttpStatus.UNPROCESSABLE_CONTENT, IDEMPOTENCY_KEY_CONFLICT, e.getMessage());
   }
 
   @ExceptionHandler(SheetExpiredException.class)
   public ResponseEntity<ProblemDetail> handleExpired(SheetExpiredException e) {
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.GONE, e.getMessage());
-    body.setProperty("expiryDays", e.getExpiryDays());
+    ResponseEntity<ProblemDetail> response = problem(HttpStatus.GONE, SHEET_EXPIRED, e.getMessage());
+    response.getBody().setProperty("expiryDays", e.getExpiryDays());
+    return response;
+  }
+
+  @ExceptionHandler(SheetNotFoundException.class)
+  public ResponseEntity<ProblemDetail> handleNotFound(SheetNotFoundException e) {
+    return problem(HttpStatus.NOT_FOUND, SHEET_NOT_FOUND, e.getMessage());
+  }
+
+  @ExceptionHandler(TooManyRequestsException.class)
+  public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException e) {
+    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+    body.setType(RATE_LIMITED);
+    body.setProperty("retryAfterSeconds", e.getRetryAfterSeconds());
     return ResponseEntity
-        .status(HttpStatus.GONE)
+        .status(HttpStatus.TOO_MANY_REQUESTS)
+        .header("Retry-After", String.valueOf(e.getRetryAfterSeconds()))
         .body(body);
+  }
+
+  @ExceptionHandler(InvalidRequestException.class)
+  public ResponseEntity<ProblemDetail> handleInvalidRequest(InvalidRequestException e) {
+    return problem(HttpStatus.BAD_REQUEST, null, e.getMessage());
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -44,42 +71,26 @@ public class GlobalExceptionHandler {
         .stream()
         .map(err -> err.getField() + ": " + err.getDefaultMessage())
         .collect(Collectors.joining(", "));
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message);
-    return ResponseEntity
-        .status(HttpStatus.BAD_REQUEST)
-        .body(body);
+    return problem(HttpStatus.BAD_REQUEST, null, message);
   }
 
-  // パスのIDがUUIDの形式でない場合（/api/sheets/abc など）は、該当するリソースが無いものとして404を返す
+  // シートの ID が UUID の形でない場合（共有 URL が途中で切れたときなど）も、シートが無いものとして扱う
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
-    boolean isPathVariable = e.getParameter().hasParameterAnnotation(PathVariable.class);
-    HttpStatus status = isPathVariable ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
-    String detail = isPathVariable ? "指定されたリソースが見つかりません" : "リクエストのパラメータが不正です";
-    return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
+    if (e.getParameter().hasParameterAnnotation(PathVariable.class)) {
+      return problem(HttpStatus.NOT_FOUND, SHEET_NOT_FOUND, "シートが見つかりません（" + e.getValue() + "）。");
+    }
+    return problem(HttpStatus.BAD_REQUEST, null, "リクエストのパラメータが不正です。");
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
   public ResponseEntity<ProblemDetail> handleNotReadable(HttpMessageNotReadableException e) {
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "リクエストの形式が不正です");
-    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
-  }
-
-  @ExceptionHandler(S3Exception.class)
-  public ResponseEntity<ProblemDetail> handleS3Error(S3Exception e) {
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
-        "PDFステータスの確認中にエラーが発生しました");
-    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
-  }
-
-  @ExceptionHandler(TooManyRequestsException.class)
-  public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException e) {
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
-    body.setProperty("retryAfterSeconds", e.getRetryAfterSeconds());
-    return ResponseEntity
-        .status(HttpStatus.TOO_MANY_REQUESTS)
-        .header("Retry-After", String.valueOf(e.getRetryAfterSeconds()))
-        .body(body);
+    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+      if (cause instanceof RequestTooLargeException tooLarge) {
+        return problem(HttpStatus.CONTENT_TOO_LARGE, null, tooLarge.getMessage());
+      }
+    }
+    return problem(HttpStatus.BAD_REQUEST, null, "リクエストの形式が不正です。");
   }
 
   @ExceptionHandler(Exception.class)
@@ -92,7 +103,14 @@ public class GlobalExceptionHandler {
           .body(errorResponse.getBody());
     }
     log.error("予期しないエラーが発生しました", e);
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "サーバー内部でエラーが発生しました");
-    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
+    return problem(HttpStatus.INTERNAL_SERVER_ERROR, null, "サーバー内部でエラーが発生しました。");
+  }
+
+  private static ResponseEntity<ProblemDetail> problem(HttpStatus status, URI type, String detail) {
+    ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
+    if (type != null) {
+      body.setType(type);
+    }
+    return ResponseEntity.status(status).body(body);
   }
 }

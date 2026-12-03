@@ -16,39 +16,29 @@
       "description": "名前の文字数の上限（1〜100）"
     },
     {
-      "name": "sheet.expiry.days",
-      "type": "java.lang.Long",
-      "description": "DBへ保存するシートの保存期間（日数）"
-    },
-    {
-      "name": "sheet.save.rate-limit.max-requests",
+      "name": "sheet.expiry-days",
       "type": "java.lang.Integer",
-      "description": "同一クライアントが window-seconds の間に作成できるシートの上限数"
+      "description": "シートの期限（日数、1〜365）"
     },
     {
-      "name": "sheet.save.rate-limit.window-seconds",
-      "type": "java.lang.Long",
-      "description": "シート作成数を数える期間（秒）"
+      "name": "sheet.rate-limit.max-sheets",
+      "type": "java.lang.Integer",
+      "description": "1つの IP が window の間に新しく作れるシートの数。0 で回数制限を無効にする"
     },
     {
-      "name": "aws.region",
+      "name": "sheet.rate-limit.window",
       "type": "java.lang.String",
-      "description": "AWS リージョン設定"
+      "description": "回数制限で数える時間の幅（10m・1h のように単位つき）"
     },
     {
-      "name": "aws.lambda.pdf-function-name",
+      "name": "app.trusted-proxies",
       "type": "java.lang.String",
-      "description": "AWS Lambda 実行関数名"
+      "description": "信頼するプロキシのアドレスかアドレスの範囲（カンマ区切り）"
     },
     {
-      "name": "aws.s3.pdf-bucket-name",
+      "name": "app.public-url",
       "type": "java.lang.String",
-      "description": "AWS S3 バケット名"
-    },
-    {
-      "name": "app.frontend-base-url",
-      "type": "java.lang.String",
-      "description": "フロントエンド デプロイ先URL"
+      "description": "利用者が開く画面の URL"
     }
   ]
 }
