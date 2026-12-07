@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-最終更新：2026-12-04
+最終更新：2026-12-07
 
 ## 現在地
 
@@ -21,6 +21,9 @@
   - V1 は `V1__create_sheets.sql` に作り直した。開発環境は `docker compose down -v` でボリュームを消してから使う
   - 古い PDF のコード（`PdfController`・`LambdaPdfService`・`SheetSavedEvent`・`PdfStatusResponse`・`AwsClientConfig`）、`aws.*` の設定、AWS の依存、`FRONTEND_BASE_URL` は消した
   - `aws-lambda/` と、`deploy.yml`・`test.yml` の Lambda のジョブは残っている
+- シートの API の CSV の単位（`POST /api/sheets/csv`・`GET /api/sheets/{id}/csv`）を、Spring Boot 版で作った（作業ブランチ）
+  - ファイル名と中身の組み立ては `service/sheet/SheetCsv`（普通のクラス）、シートの確認と日付は `SheetService.csv`、ダウンロードの URL は `PublicUrl.csvDownload`
+  - `API_PUBLIC_URL` を足した。開発の compose に `API_PUBLIC_URL` と `TZ` を書いた（反映には、バックエンドのコンテナの作り直しが要る）
 - バックエンドのテストは、`./mvnw test` で通ることを確認済み
 - バックエンドのパッケージは `com.surveysheet` に改名した
 - 決定済み（`DECISIONS.md`）
@@ -30,6 +33,7 @@
   - PDF の構成。描画役は Gotenberg（Lambda は仮決定）。生成は PDF のボタンを押したときに始める
   - フロントの読み込みと状態（読み込みの場所、失敗したときの表示、定義の API の応答の置き場所、回答の状態の形、版の確認）
   - CSV はバックエンドで作る。星の表示と凡例はフロントで作る
+  - CSV のファイル名（`Content-Disposition` の形、使えない文字の置き換え）、BOM、時間帯（`TZ`）
   - 名前の上限は管理者が設定する。管理者に渡す設定ファイルは `config.json`
   - 定義ファイルの検証とエラーの一覧の形
   - 共用するテスト用の定義の形
@@ -62,7 +66,6 @@
 
 順番は決めていない。
 
-- シートの API の CSV の単位（`POST /api/sheets/csv`・`GET /api/sheets/{id}/csv`）
 - シートの API の PDF の単位（`POST /api/sheets/pdf`・`GET /api/sheets/{id}/pdf/status`・`GET /api/sheets/{id}/pdf`）
 - フロントを、定義の API から画面を組み立てる形にする（段階3）
 
@@ -81,12 +84,6 @@
 - アンケートをやり直すリセットのボタン（`resetAll` と同じ処理を使う）
 - URL 共有の API が失敗したときのボタンの表示（`ShareUrlButton.vue`。今は代わりにクエリ方式の URL をコピーしている）
 - タブの間の状態の同期（入れるかどうかも含めて）
-
-バックエンドの CSV の単位。
-
-- `API_PUBLIC_URL` を足す（ダウンロードの URL に使う。開発の compose にも書く）
-- CSV のファイル名の指定（`Content-Disposition`。日本語のファイル名）と、BOM（今はフロントの `downloadCsv` で付けている）
-- コンテナの時刻の設定（CSV のファイル名の日付のため）
 
 バックエンドの PDF の単位。
 
@@ -215,9 +212,8 @@ e2e のロケーター（`data-slot`）。
 - 回答の状態を、選んだものだけを持つ形に変える（段階3・4）
   - `src/data/questions/`、`buildInitialSelections`・`buildQuestionsForCategory`・`normalizeSurveyState`（`utils/surveyState.ts`）を削除する
   - `sheetMapper.ts` の `toSheetDto` を、新しい形から組み立てる
-- CSV をバックエンドに移す（段階4）
-  - バックエンドに、CSV の API とダウンロード用のエンドポイントを足す
-  - フロントの `csvUtils.ts` とそのテストを削除し、`CsvButton.vue` を、CSV の API が返す URL を開く形に変える
+- フロントの CSV を、バックエンドの CSV の API に切り替える（段階4）
+  - `csvUtils.ts` とそのテストを削除し、`CsvButton.vue` を、CSV の API が返す URL を開く形に変える
 - フロントを、新しいシートの API に合わせる（段階4）
   - `api.ts` のパスと、リクエスト・応答の形
   - `useMergedSurvey.ts` は無くなる。`sheetMapper.ts`（`toSheetDto`・`toSurveyState`）、`ResultPage.vue`（`handleNameCommitted` の保存と、共有ビューの経路）、それぞれのテスト
@@ -261,6 +257,7 @@ e2e のロケーター（`data-slot`）。
 - 2つ目のサンプル定義のテーマ（機能の改修が終わってから選ぶ）
   - `selectableGroups` が0件の構成にすると、看板の例も示せる
   - 候補：研修・イベントの満足度（参加したセッションをチェックする）、社内ツールの利用状況、店舗・サービスの評価
+- 段階7で、Go 版の `Content-Disposition` の書き方を確かめる（`filename` と `filename*` の両方を書く形。この Mac に Go が無く未確認）
 - Go 版で `schema/` をどう取り込むか（段階7）
   - `//go:embed` は `..` を含むパスを書けないので、モジュールを `go-backend/` などに置くと、直下の `schema/` を直接埋め込めない
 - 配布物の組み方（段階8）
