@@ -2,6 +2,7 @@ package com.surveysheet.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +25,7 @@ import com.surveysheet.repository.SheetRepository;
 import com.surveysheet.service.definition.Definition;
 import com.surveysheet.service.sheet.Answer;
 import com.surveysheet.service.sheet.AnswerAssembler;
+import com.surveysheet.service.sheet.SheetCsv;
 
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
@@ -91,6 +93,13 @@ public class SheetService {
       throw new SheetExpiredException("シートの期限が切れています（" + id + "）。", expiryDays);
     }
     return sheet;
+  }
+
+  /** ファイル名の日付は、コンテナの時間帯（TZ）で決める */
+  public SheetCsv csv(UUID id) {
+    Sheet sheet = findActiveSheet(id);
+    return SheetCsv.of(sheet.getUserName(), sheet.getAnswer(), definitionService.getDefinition().display(),
+        LocalDate.now());
   }
 
   @Scheduled(cron = "${sheet.cleanup.cron:0 0 3 * * *}")

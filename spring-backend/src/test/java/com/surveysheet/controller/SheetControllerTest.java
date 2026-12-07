@@ -12,10 +12,12 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +44,7 @@ import com.surveysheet.exception.VersionMismatchException;
 import com.surveysheet.service.PublicUrl;
 import com.surveysheet.service.SheetService;
 import com.surveysheet.service.sheet.Answer;
+import com.surveysheet.service.sheet.SheetCsv;
 
 // MockMvc の接続元は 127.0.0.1。信頼するプロキシにして、X-Forwarded-For の読み方を確かめる
 @WebMvcTest(controllers = SheetController.class, properties = "app.trusted-proxies=127.0.0.1")
@@ -119,6 +122,43 @@ class SheetControllerTest {
         .andExpect(status().isOk());
 
     verify(service).save(any(SaveSheetRequest.class), eq("203.0.113.5"));
+  }
+
+  @Test
+  @DisplayName("CSV：保存したシートの ID と、ダウンロードの URL を返す")
+  void csv() throws Exception {
+    Sheet sheet = sheet();
+    when(service.save(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
+    when(publicUrl.csvDownload(ID)).thenReturn("http://localhost:8080/api/sheets/" + ID + "/csv");
+
+    mockMvc.perform(postJson("/api/sheets/csv", SAVE_BODY))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(ID.toString()))
+        .andExpect(jsonPath("$.downloadUrl").value("http://localhost:8080/api/sheets/" + ID + "/csv"));
+  }
+
+  @Test
+  @DisplayName("CSV のダウンロード：UTF-8 の本文と、filename と filename* の両方を書いたファイル名を返す")
+  void downloadCsv() throws Exception {
+    String content = "\uFEFF\"名前\",\"山田\"";
+    when(service.csv(ID)).thenReturn(new SheetCsv("山田_アンケート_2026-12-04.csv", content));
+
+    mockMvc.perform(get("/api/sheets/{id}/csv", ID))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+        .andExpect(header().string("Content-Disposition", "attachment; filename=\"_________2026-12-04.csv\"; "
+            + "filename*=UTF-8''%E5%B1%B1%E7%94%B0_%E3%82%A2%E3%83%B3%E3%82%B1%E3%83%BC%E3%83%88_2026-12-04.csv"))
+        .andExpect(content().bytes(content.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  @Test
+  @DisplayName("CSV のダウンロード：期限切れなら 410")
+  void downloadCsvExpired() throws Exception {
+    when(service.csv(ID)).thenThrow(new SheetExpiredException("切れた", 5));
+
+    mockMvc.perform(get("/api/sheets/{id}/csv", ID))
+        .andExpect(status().isGone())
+        .andExpect(jsonPath("$.type").value("/problems/sheet-expired"));
   }
 
   @Test

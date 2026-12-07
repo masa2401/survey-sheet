@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-最終更新：2026-11-27
+最終更新：2026-12-04
 
 ## 現在地
 
@@ -9,16 +9,23 @@
   - VS Code でのスキーマのキーワードの効き方も確認済み
 - 段階3と4の、API の形とデータの持ち方に関わる検討は、ひととおり終わった
 - 役割分担の方針（フロントは表示と状態の管理だけ。`ROADMAP.md` の「役割分担」）が決まった
-- 定義の API（`GET /api/survey`）を、Spring Boot 版で作った（作業ブランチ、未コミット）
+- 定義の API（`GET /api/survey`）を、Spring Boot 版で作った（作業ブランチ）
   - 起動時の読み込み・検証・番号・版・表示設定の既定値と、間違いがあれば起動を止める処理
   - 処理は `service/definition/` の普通のクラス、Spring とつなぐのは `DefinitionService`、エラーの表示は `StartupFailureAnalyzer`
   - `schema/` は `pom.xml` のリソースでクラスパスに取り込み、開発の compose は `schema/`・`surveys/` をマウントする
   - 本番の `Dockerfile` のビルドの `context` は、リポジトリ直下（`deploy.yml` も同じ）
-  - テストは `./mvnw test` で通ることを確認済み
+- シートの API の土台（DB の V1、組み立て・URL 共有・読み出し）を、Spring Boot 版で作った（作業ブランチ）
+  - 入口は `SheetController`、保存・照合・期限の確認は `SheetService`、定義との照合と文言つきの回答の組み立ては `service/sheet/AnswerAssembler`（普通のクラス）
+  - 同時に届いた同じ冪等キーは、`SheetRepository.insertIfAbsent`（`ON CONFLICT DO NOTHING`）で1行にまとめる
+  - 回数制限は `SaveRateLimiter`、IP の取り方は `TrustedProxies`（設定は `TrustedProxiesConfig`）、共有 URL は `PublicUrl`、本文の上限は `config/RequestBodyLimitFilter`、エラーの応答は `GlobalExceptionHandler`
+  - V1 は `V1__create_sheets.sql` に作り直した。開発環境は `docker compose down -v` でボリュームを消してから使う
+  - 古い PDF のコード（`PdfController`・`LambdaPdfService`・`SheetSavedEvent`・`PdfStatusResponse`・`AwsClientConfig`）、`aws.*` の設定、AWS の依存、`FRONTEND_BASE_URL` は消した
+  - `aws-lambda/` と、`deploy.yml`・`test.yml` の Lambda のジョブは残っている
+- バックエンドのテストは、`./mvnw test` で通ることを確認済み
 - バックエンドのパッケージは `com.surveysheet` に改名した
 - 決定済み（`DECISIONS.md`）
   - 定義の API の形（パス・`selectable` の印・`limits`・値が無い項目は `null`。アイコンの配信を除く）。表示設定は既定値を当てて返す
-  - シートの API と DB の形（組み立て・URL 共有・PDF 生成・CSV・読み出し、冪等キー、エラーの見分け方、回数制限）
+  - シートの API と DB の形（組み立て・URL 共有・PDF 生成・CSV・読み出しのパス、冪等キー、応答の形、エラーの `type`、回数制限、IP の取り方、期限、公開の URL、本文の上限、テーブルと列の名前）
   - 自分の結果ページの流れ（組み立ての API で表示し、URL 共有・PDF・CSV を押したときに保存する）
   - PDF の構成。描画役は Gotenberg（Lambda は仮決定）。生成は PDF のボタンを押したときに始める
   - フロントの読み込みと状態（読み込みの場所、失敗したときの表示、定義の API の応答の置き場所、回答の状態の形、版の確認）
@@ -27,7 +34,8 @@
   - 定義ファイルの検証とエラーの一覧の形
   - 共用するテスト用の定義の形
 - コードの名前の見直しが終わった（「実装のときに変える名前」）
-- フロントと、シートの API は、移行前のスキルシート作成アプリのまま
+- フロントは、移行前のスキルシート作成アプリのまま
+  - 旧い API（`POST /api/sheets`、`/api/pdf/{id}/…`）を呼んでいるので、今のバックエンドとは保存と PDF がつながらない
 - `deploy.yml` は手動実行のみ。本番のデプロイ先は未設定
 - `main` はブランチ保護済み（PR 必須、必須チェックは `ci-result`）
 - Dependabot は alerts と security updates を有効にしている。version updates は GitHub Actions だけ（`dependabot.yml`）
@@ -36,6 +44,7 @@
 
 - 改修のコードは、すべて終わってから `main` に取り込む。途中の区切りで CI を通す必要はない
 - API の仕様を先に確定させる。手戻りが少なければ、作業の順番は問わない
+- シートの API は、土台 → CSV → PDF の単位で作る。単位ごとに、下の「実装のときに決めること」を確かめる
 
 ## 完成形のイメージ（段階4を終えた時点）
 
@@ -53,7 +62,8 @@
 
 順番は決めていない。
 
-- シートの API（組み立て・URL 共有・PDF 生成・CSV・読み出し）と、DB の V1 の作り直し
+- シートの API の CSV の単位（`POST /api/sheets/csv`・`GET /api/sheets/{id}/csv`）
+- シートの API の PDF の単位（`POST /api/sheets/pdf`・`GET /api/sheets/{id}/pdf/status`・`GET /api/sheets/{id}/pdf`）
 - フロントを、定義の API から画面を組み立てる形にする（段階3）
 
 ## 実装のときに決めること
@@ -72,32 +82,28 @@
 - URL 共有の API が失敗したときのボタンの表示（`ShareUrlButton.vue`。今は代わりにクエリ方式の URL をコピーしている）
 - タブの間の状態の同期（入れるかどうかも含めて）
 
-バックエンド。
+バックエンドの CSV の単位。
 
-- エンドポイントのパス（組み立て・URL 共有・PDF 生成・CSV と、PDF・CSV のダウンロード）
-- `ProblemDetail` の `type` の値（URI の形と名前）
-- 冪等キーの項目の名前と、シートのテーブルの列とテーブルの名前（今の `skill_sheets` は汎用の名前にする）
-- 名前の検証を、定義の API と同じ上限（`DefinitionService` の値）で行う。今の `SaveSheetRequest` の `@Size(max = 100)` は使わない
-- IP の取り方（解説を付けて決める）
-  - 今の `resolveClientIp`（`SkillSheetController.java`）は、前段にプロキシが無いと、`X-Real-IP` のヘッダーで IP を偽れる
-  - Spring Boot 版は `server.forward-headers-strategy` に任せる形がある
-- 回数制限の上限と時間の幅の、既定値と環境変数の名前
-- 期限の日数の、既定値と環境変数の名前（`application.properties` の、S3 のライフサイクルのルールと揃えるというコメントは無くなる）
-- `config.json` に入れる設定の一覧と、`config.json` から環境変数へ渡す仕組み（段階8で決めてもよい）
-- 共有 URL とダウンロードの URL を組み立てるための、公開の URL の設定（名前と、未設定のときの扱い）。PDF の描画役が開く URL（compose の中のコンテナの名前）との違いも、ここで扱う
-- ready になる前に、PDF のダウンロードの URL を開かれたときの返し方
-- 保存のリクエストの本文の大きさの上限（Spring Boot 版の今の値は未確認。Go 版は `http.MaxBytesReader` で掛ける）
+- `API_PUBLIC_URL` を足す（ダウンロードの URL に使う。開発の compose にも書く）
 - CSV のファイル名の指定（`Content-Disposition`。日本語のファイル名）と、BOM（今はフロントの `downloadCsv` で付けている）
 - コンテナの時刻の設定（CSV のファイル名の日付のため）
+
+バックエンドの PDF の単位。
+
+- PDF の描画役をどこまで作るか。Lambda を持ち続けるか
+- PDF の描画役が開く URL（compose の中のコンテナの名前）と、公開の URL との違い
+- ready になる前に、PDF のダウンロードの URL を開かれたときの返し方
+- 文書に残る、Spring Boot 版の公開デプロイと Lambda を前提にした記述の扱い（`DECISIONS.md` の「リポジトリと配布」「PDF 生成」、`ROADMAP.md` の段階5・6）
+
+バックエンドのそのほか。
+
+- `config.json` から環境変数へ渡す仕組み（段階8で決めてもよい）
 
 ## 実装のときに変える名前
 
 名前の付け方は `CLAUDE.md` の「名前」に従う。処理ごと無くなるもの（「段階4以降で行うこと」）は含めない。
 
-バックエンド（パッケージの `com.surveysheet` と、`SurveySheetApplication` は変更済み）。
-
-- `SkillSheet`（エンティティ）→ `Sheet`、`SkillSheetRepository` → `SheetRepository`、`SkillSheetService` → `SheetService`、`SkillSheetController` → `SheetController`
-  - シートの API を作り直すときに変える。コントローラーを分けるかは、エンドポイントを決めるときに決める
+バックエンドは変更済み。
 
 フロントのファイル。
 
@@ -122,6 +128,7 @@
   - チェックした項目と評価：`checkedItems`
   - `setCategoryChecked` → `setGroupSelected(groupId, selected)`
   - `setAnswerSelection` → `setItemChecked(key, checked)` と `setItemValue(key, value)` に分ける（引数の形は実装のとき）
+  - 冪等キー：`idempotencyKey`（API の項目の名前と同じ。段階3で確かめる）
 - `useNameGate`：`isGuest` → `hasName`（真偽を反転。`ShareMenu.vue` は `v-if` と `v-else` の順を入れ替える）、`goToNameInput` → `focusInput`、`UseGuestGateReturn` は無くす（戻り値から型を導かせる）
 - `useNavigation`：`goToTop`・`goToSurvey`・`goToResult` → `visitTop`・`visitSurvey`・`visitResult`
 - `useValidation`
@@ -149,8 +156,6 @@ e2e のロケーター（`data-slot`）。
 
 ## 実装のときに確かめること
 
-- `ddl-auto=validate` で、`String` の項目と `text` の列の照合が通るか
-- Spring Boot 版で、jsonb の列をエンティティにどう写すか（Hibernate の JSON 型の対応で足りるか）
 - 描画役を待つ時間の上限（HTTP クライアントと SDK の読み取りのタイムアウト）を、描画役の時間の上限（Gotenberg の `API_TIMEOUT`、既定30秒。Lambda のタイムアウト）より長くする
 - PDF の失敗の記録を消す時期（再試行のときと、残った記録の定期削除）
 - フロントの60秒の打ち切りは、`/status` が failed を返すようになっても、受け皿として残す
@@ -213,15 +218,10 @@ e2e のロケーター（`data-slot`）。
 - CSV をバックエンドに移す（段階4）
   - バックエンドに、CSV の API とダウンロード用のエンドポイントを足す
   - フロントの `csvUtils.ts` とそのテストを削除し、`CsvButton.vue` を、CSV の API が返す URL を開く形に変える
-- 回数制限を、新しいシートの行を作ったときだけ数える形に変える（段階4）
-  - `SaveRateLimiter.java:50` の文から「スキルシート」を外す
-  - `SaveRateLimiter.java` の Javadoc の「PdfController/LambdaPdfServiceの再試行スロットリングと同じ設計方針に揃えている」を直す
-- V1 を作り直すときに、シートのテーブルを `DECISIONS.md` の「DB とデータ」の形にし、`sheet_categories`・`sheet_answers`・`share_token` を無くす（段階4）
-- 方式の変更で影響するもの（段階4）
-  - バックエンド：エンティティ（`SheetCategory`・`SheetAnswer` は無くなる）、リポジトリ、`dto/`、`SkillSheetService`、テスト（`SkillSheetServiceTest`・`SkillSheetServiceIntegrationTest`・`SkillSheetControllerTest`）
-  - バックエンドの PDF：`PdfController.regenerate`、`LambdaPdfService.onSheetSaved` と `SheetSavedEvent`（保存のコミット後の依頼）は無くなる。`PdfStatusResponse` から `downloadUrl` を外す
-  - フロント：`useMergedSurvey.ts` は無くなる。`sheetMapper.ts`（`toSheetDto`・`toSurveyState`）、`ResultPage.vue`（`handleNameCommitted` の保存と、共有ビューの経路）、それぞれのテスト
-  - フロントのストアと共有メニュー：`useSurveyStore.ts` の `savedDataSnapshot`・`isIdVerified`・`getSavedIdOrSave`、`ShareButton.vue` の `openMenu`・`preparePdf`・`handlePdfRetry`、`usePdfStatus.ts` の `refreshDownloadUrl`・`requestRegeneration`（`request` と `retry` は PDF 生成の API を呼ぶ1つの操作にまとめる）
+- フロントを、新しいシートの API に合わせる（段階4）
+  - `api.ts` のパスと、リクエスト・応答の形
+  - `useMergedSurvey.ts` は無くなる。`sheetMapper.ts`（`toSheetDto`・`toSurveyState`）、`ResultPage.vue`（`handleNameCommitted` の保存と、共有ビューの経路）、それぞれのテスト
+  - ストアと共有メニュー：`useSurveyStore.ts` の `savedDataSnapshot`・`isIdVerified`・`getSavedIdOrSave`、`ShareButton.vue` の `openMenu`・`preparePdf`・`handlePdfRetry`、`usePdfStatus.ts` の `refreshDownloadUrl`・`requestRegeneration`（`request` と `retry` は PDF 生成の API を呼ぶ1つの操作にまとめる）
   - e2e：共有ビューのモック（`e2e/mocks.ts`）の応答の形
 - 名前の先頭の文字の確認をやめる（段階4）
   - `useNameCommit.ts` の `errorMessage`・`INVALID_PREFIX_MESSAGE`、`EditableNameHeading.vue` の名前のエラーの表示、`constants.ts` の `FORMULA_PREFIX`
@@ -233,6 +233,7 @@ e2e のロケーター（`data-slot`）。
 - 開発環境の `docker-compose.yml` に Gotenberg のコンテナを足す（段階5）
 - Lambda を Gotenberg にそろえたら、`aws-lambda/` と `test.yml` の `lambda-build-check` を削除する（段階5）
 - `aws-lambda/` を使い続ける場合は、`page.pdf()` の `printBackground: true` を外す（段階5）
+- `API_PUBLIC_URL` を、別デプロイへの切り替えの印にも使うかを確かめる（段階5）
 - 本番での `surveys/` の渡し方を、デプロイ先に合わせて決める（段階6）
   - 今の本番のイメージには `surveys/` が入っていないので、そのままでは起動しない（`SURVEY_DIR` が無いと起動を止める）
   - 候補：イメージに入れる、実行するときにマウントする、両方

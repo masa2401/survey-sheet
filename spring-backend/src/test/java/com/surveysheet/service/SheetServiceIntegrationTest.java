@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -36,6 +37,7 @@ import com.surveysheet.exception.SheetNotFoundException;
 import com.surveysheet.exception.TooManyRequestsException;
 import com.surveysheet.exception.VersionMismatchException;
 import com.surveysheet.service.definition.Definition;
+import com.surveysheet.service.sheet.SheetCsv;
 
 /** 実際の PostgreSQL（Testcontainers）で、jsonb の列・一意の制約・トランザクションに依存する動きを確かめる */
 @SpringBootTest(properties = {
@@ -188,6 +190,32 @@ class SheetServiceIntegrationTest {
 
     assertThatThrownBy(() -> service.findActiveSheet(sheet.getId()))
         .isInstanceOfSatisfying(SheetExpiredException.class, e -> assertThat(e.getExpiryDays()).isEqualTo(5));
+  }
+
+  @Test
+  @DisplayName("CSV は、保存したシートと今の表示設定から作り、ファイル名に今日の日付を入れる")
+  void buildsCsvFromSavedSheet() {
+    Definition definition = definitionService.getDefinition();
+    Definition.Question question = definition.survey().groups().getFirst().questions().getFirst();
+    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4), newAddress());
+
+    SheetCsv csv = service.csv(sheet.getId());
+
+    assertThat(csv.fileName()).isEqualTo(definition.display().csv().fileName()
+        .replace("{name}", "山田").replace("{date}", LocalDate.now().toString()) + ".csv");
+    assertThat(csv.content()).contains("\"" + definition.display().scale().name() + "の説明\"");
+    assertThat(csv.content()).endsWith(
+        "\"" + question.title() + "\",\"" + question.items().getFirst().label() + "\",\"★★★★☆\"");
+  }
+
+  @Test
+  @DisplayName("期限切れのシートの CSV は作らない")
+  void rejectsCsvWhenExpired() throws SQLException {
+    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4), newAddress());
+    expire(sheet.getId());
+
+    assertThatThrownBy(() -> service.csv(sheet.getId()))
+        .isInstanceOf(SheetExpiredException.class);
   }
 
   @Test

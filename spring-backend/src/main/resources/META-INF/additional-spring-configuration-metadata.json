@@ -39,6 +39,11 @@
       "name": "app.public-url",
       "type": "java.lang.String",
       "description": "利用者が開く画面の URL"
+    },
+    {
+      "name": "app.api-public-url",
+      "type": "java.lang.String",
+      "description": "ブラウザから見た API の URL。未設定なら app.public-url と同じ"
     }
   ]
 }
