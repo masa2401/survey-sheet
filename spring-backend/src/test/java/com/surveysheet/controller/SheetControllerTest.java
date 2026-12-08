@@ -37,12 +37,14 @@ import com.surveysheet.dto.request.SaveSheetRequest;
 import com.surveysheet.entity.Sheet;
 import com.surveysheet.exception.IdempotencyKeyConflictException;
 import com.surveysheet.exception.InvalidRequestException;
+import com.surveysheet.exception.PdfNotReadyException;
 import com.surveysheet.exception.SheetExpiredException;
 import com.surveysheet.exception.SheetNotFoundException;
 import com.surveysheet.exception.TooManyRequestsException;
 import com.surveysheet.exception.VersionMismatchException;
-import com.surveysheet.service.PublicUrl;
+import com.surveysheet.service.SheetPdfService;
 import com.surveysheet.service.SheetService;
+import com.surveysheet.service.SheetUrls;
 import com.surveysheet.service.sheet.Answer;
 import com.surveysheet.service.sheet.SheetCsv;
 
@@ -70,7 +72,10 @@ class SheetControllerTest {
   private SheetService service;
 
   @MockitoBean
-  private PublicUrl publicUrl;
+  private SheetPdfService pdfService;
+
+  @MockitoBean
+  private SheetUrls urls;
 
   private static MockHttpServletRequestBuilder postJson(String path, String body) {
     return post(path).contentType(MediaType.APPLICATION_JSON).content(body);
@@ -104,7 +109,7 @@ class SheetControllerTest {
   void share() throws Exception {
     Sheet sheet = sheet();
     when(service.save(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
-    when(publicUrl.share(ID)).thenReturn("http://localhost:5173/#/result?id=" + ID);
+    when(urls.share(ID)).thenReturn("http://localhost:5173/#/result?id=" + ID);
 
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY))
         .andExpect(status().isOk())
@@ -129,7 +134,7 @@ class SheetControllerTest {
   void csv() throws Exception {
     Sheet sheet = sheet();
     when(service.save(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
-    when(publicUrl.csvDownload(ID)).thenReturn("http://localhost:8080/api/sheets/" + ID + "/csv");
+    when(urls.csvDownload(ID)).thenReturn("http://localhost:8080/api/sheets/" + ID + "/csv");
 
     mockMvc.perform(postJson("/api/sheets/csv", SAVE_BODY))
         .andExpect(status().isOk())
@@ -159,6 +164,53 @@ class SheetControllerTest {
     mockMvc.perform(get("/api/sheets/{id}/csv", ID))
         .andExpect(status().isGone())
         .andExpect(jsonPath("$.type").value("/problems/sheet-expired"));
+  }
+
+  @Test
+  @DisplayName("PDF 生成：保存したシートの ID と、ダウンロードの URL を 202 で返す")
+  void pdf() throws Exception {
+    Sheet sheet = sheet();
+    when(pdfService.request(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
+    when(urls.pdfDownload(ID)).thenReturn("http://localhost:8080/api/sheets/" + ID + "/pdf");
+
+    mockMvc.perform(postJson("/api/sheets/pdf", SAVE_BODY))
+        .andExpect(status().isAccepted())
+        .andExpect(jsonPath("$.id").value(ID.toString()))
+        .andExpect(jsonPath("$.downloadUrl").value("http://localhost:8080/api/sheets/" + ID + "/pdf"));
+  }
+
+  @Test
+  @DisplayName("PDF の状態：ready・generating・failed を小文字で返す")
+  void pdfStatus() throws Exception {
+    when(pdfService.status(ID)).thenReturn(SheetPdfService.Status.GENERATING);
+
+    mockMvc.perform(get("/api/sheets/{id}/pdf/status", ID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("generating"));
+  }
+
+  @Test
+  @DisplayName("PDF のダウンロード：PDF の本文と、filename と filename* の両方を書いたファイル名を返す")
+  void downloadPdf() throws Exception {
+    byte[] content = "%PDF-1.7".getBytes(StandardCharsets.US_ASCII);
+    when(pdfService.download(ID)).thenReturn(new SheetPdfService.Download("山田_アンケート_2026-12-04.pdf", content));
+
+    mockMvc.perform(get("/api/sheets/{id}/pdf", ID))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Type", "application/pdf"))
+        .andExpect(header().string("Content-Disposition", "attachment; filename=\"_________2026-12-04.pdf\"; "
+            + "filename*=UTF-8''%E5%B1%B1%E7%94%B0_%E3%82%A2%E3%83%B3%E3%82%B1%E3%83%BC%E3%83%88_2026-12-04.pdf"))
+        .andExpect(content().bytes(content));
+  }
+
+  @Test
+  @DisplayName("PDF のダウンロード：PDF がまだ無ければ 404。type は pdf-not-ready")
+  void downloadPdfNotReady() throws Exception {
+    when(pdfService.download(ID)).thenThrow(new PdfNotReadyException("まだ"));
+
+    mockMvc.perform(get("/api/sheets/{id}/pdf", ID))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.type").value("/problems/pdf-not-ready"));
   }
 
   @Test

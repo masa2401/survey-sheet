@@ -24,6 +24,14 @@
       "$ref": "#/$defs/plainText",
       "maxLength": 30
     },
+    "fileName": {
+      "description": "CSV と PDF のファイル名（拡張子は付けない）で、{name} に回答者の名前、{date} に日付（YYYY-MM-DD）が入る",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^([^{}\\\\/:*?\"<>|\\p{Cc}]|\\{name\\}|\\{date\\})+$",
+      "patternErrorMessage": "使える差し込みは {name} と {date} だけです。ファイル名に使えない文字（\\ / : * ? \" < > |）や、改行・タブなどの制御文字は使えません。"
+    },
     "scale": {
       "description": "5段階の尺度",
       "type": "object",
@@ -106,14 +114,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "fileName": {
-          "description": "ファイル名（拡張子は付けない）で、{name} に回答者の名前、{date} に日付（YYYY-MM-DD）が入る",
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60,
-          "pattern": "^([^{}\\\\/:*?\"<>|\\p{Cc}]|\\{name\\}|\\{date\\})+$",
-          "patternErrorMessage": "使える差し込みは {name} と {date} だけです。ファイル名に使えない文字（\\ / : * ? \" < > |）や、改行・タブなどの制御文字は使えません。"
-        },
         "itemHeading": {
           "description": "表の項目の列の見出し（例：スキル・技術要素）",
           "type": "string",

@@ -10,10 +10,9 @@
 - Go への置き換えは、アプリの大枠を Spring Boot 版で完成させた後に行う
 - Spring Boot 版は、機能を固めるための実装。ある程度確かめられれば足りる
   - Spring Boot と Go で設計の考え方が大きく違うところは、Go の考え方を優先する
-- 配布用の整備（ROADMAP の段階8）は、Go に置き換えた後に行う
+- 配布用の整備（ROADMAP の段階7）は、Go に置き換えた後に行う
 - 配信は同一デプロイを既定にする
-- Spring Boot 版の公開デプロイは、フロントを別にデプロイする
-- 旧アプリ（公開中のスキルシート作成アプリ）とは、デプロイを分ける。同じオリジンで共存させない
+- 公開デプロイ（このリポジトリのアプリを自分で公開して運用すること）は、とりあえず考えない
 - 設問の差し替えは、管理者が定義ファイルを編集して再起動する形
   - 最小構成では、画面からの編集機能と認証は持たない。形になってから、管理画面の追加を検討する
 - 設問を差し替えたら、ブラウザに残った入力途中の状態は、名前を含めて使えなくする。保存済みのシートは、期限まで回答したときの文言で表示する
@@ -47,9 +46,10 @@
   - 入れるのは、管理者が変えたくなる、アプリの機能に関する設定（名前の文字数の上限、シートの期限の日数など）。DB の接続などのデプロイの設定は入れない
   - アプリは環境変数で設定を受け取る。管理者が `config.json` の値を変えると、その値が環境変数としてアプリに渡る
   - `config.json` の側：`USER_NAME_MAX_LENGTH`・`SHEET_EXPIRY_DAYS`・`RATE_LIMIT_MAX_SHEETS`・`RATE_LIMIT_WINDOW`
-  - `.env` の側（デプロイの設定）：`TRUSTED_PROXIES`・`PUBLIC_URL`・`API_PUBLIC_URL`・`TZ`
-  - `config.json` から環境変数へ渡す仕組みは、実装のとき、または段階8で決める
-- 配布の形のイメージ（細かい構成は段階7・8で決める）
+  - `.env` の側（デプロイの設定）：`TRUSTED_PROXIES`・`PUBLIC_URL`・`API_PUBLIC_URL`・`TZ`・`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE`
+  - compose に直接書くもの（compose のサービスの名前と結び付く値）：`PDF_PAGE_URL`・`GOTENBERG_URL`
+  - `config.json` から環境変数へ渡す仕組みは、実装のとき、または段階7で決める
+- 配布の形のイメージ（細かい構成は段階6・7で決める）
 
   ```
   コンテナイメージ
@@ -118,21 +118,23 @@
 - 既定値は、バックエンドのコードに持ち、起動時の検証の後に当ててメモリに持つ
   - Spring Boot 版は Java の定数、Go 版は構造体の値で書く
   - `top.heading` の既定値は、起動時にグループの件数から決める（「TOP」の表）
-- 複数の画面で使うもの（`appName`・`scale`・`groupIcons`）と、画面ごとのもの（`top`・`result`・`csv`）に分ける
+- 複数の場面で使うもの（`appName`・`fileName`・`scale`・`groupIcons`）と、場面ごとのもの（`top`・`result`・`csv`）に分ける
 - 見出しのキーは `heading` に揃える
 - 項目と既定値
 
   | 項目              | 内容                                                          | 既定値                                 |
   | ----------------- | ------------------------------------------------------------- | -------------------------------------- |
   | `appName`         | アプリ名（ヘッダーとブラウザのタブ）                          | アンケート                             |
+  | `fileName`        | CSV と PDF のファイル名（`{name}` と `{date}` を使える）       | `{name}_アンケート_{date}`             |
   | `scale.name`      | 尺度の名前                                                    | 評価                                   |
   | `scale.levels`    | 5段階それぞれの説明                                           | 低い／やや低い／ふつう／やや高い／高い |
   | `groupIcons`      | グループの `id` とアイコンの対応                              | なし                                   |
   | `top.banner`      | TOP の看板（段落ごとの文字列の配列）                          | 選ぶ欄の有無で切り替える（下を参照）   |
   | `top.heading`     | グループを選ぶ欄の見出し                                      | 件数で切り替える（「TOP」の節）        |
   | `result.heading`  | 結果ページの見出し（`{name}` で始め、`{name}` はちょうど1つ） | `{name}のアンケート`                   |
-  | `csv.fileName`    | CSV のファイル名（`{name}` と `{date}` を使える）             | `{name}_アンケート_{date}`             |
   | `csv.itemHeading` | CSV の表の項目の列の見出し                                    | 評価項目                               |
+
+- `fileName` には拡張子を書かない。アプリが `.csv`・`.pdf` を付け分ける
 
 - `top.banner` の既定値
   - 選ぶ欄がある定義（`selectableGroups` が1件以上）：なし
@@ -189,7 +191,7 @@
   - `description` の値が入るのは、選べるグループで説明を書いたときだけ。それ以外は `null`
 - 設問と項目は、バックエンドが振った番号を `id` に持つ。項目は `{ "id", "label" }` のオブジェクトにする
 - `display`：`display.json` に既定値を当てた結果を返す。すべての項目が埋まった形になる
-  - フロントが使わない `csv.*` も含める
+  - フロントが使わない `fileName`・`csv.*` も含める
 - `limits`：入力の規則のうち、管理者が設定する値。`userNameMaxLength` は名前の文字数の上限
 - 値が無い項目は、キーを残して `null` にする（`top.banner`・`top.heading`・`description`）
 
@@ -299,6 +301,7 @@
     | 同じ冪等キーで中身が違う     | 422              | `/problems/idempotency-key-conflict` |
     | 期限切れ                     | 410              | `/problems/sheet-expired`            |
     | 未存在                       | 404              | `/problems/sheet-not-found`          |
+    | PDF がまだ無い               | 404              | `/problems/pdf-not-ready`            |
     | 回数制限                     | 429              | `/problems/rate-limited`             |
 
   - 入力の誤り（400）と 500 は `about:blank` のまま
@@ -323,6 +326,7 @@
   - `API_PUBLIC_URL`：ブラウザから見た API の URL。ダウンロードの URL に使う。未設定なら `PUBLIC_URL` と同じ（同一デプロイ）
   - 開発の compose：`PUBLIC_URL=http://localhost:5173`、`API_PUBLIC_URL=http://localhost:8080`
   - 配布物の `.env.example` と compose：`PUBLIC_URL=http://localhost:8080`
+  - PDF の描画役が開く URL は、`PUBLIC_URL` とは別に持つ（「PDF 生成」の `PDF_PAGE_URL`）
 
 ## 自分の結果ページ
 
@@ -453,7 +457,7 @@
   - `pattern`：`^[^\p{Cc}\p{Zs}]([^\p{Cc}]*[^\p{Cc}\p{Zs}])?$`
   - `\s` は使わず、Unicode の一般カテゴリ（`\p{Cc}`・`\p{Zs}`）を使う
   - 書式の文字（`Cf`。U+200B、U+202E など）は拒否しない
-  - `result.heading` と `csv.fileName` は、それぞれの `pattern` に `\p{Cc}` だけを組み込む
+  - `result.heading` と `fileName` は、それぞれの `pattern` に `\p{Cc}` だけを組み込む
   - `plainText` を参照する項目には `minLength: 1` を付けない
 - `pattern` を使う項目には、`patternErrorMessage` を付ける
 - `pattern` の正規表現は、先読み（`(?=...)`）などを使わない書き方にする
@@ -506,7 +510,7 @@
 ## DB とデータ
 
 - マイグレーションは1つの V1 にまとめ直し、新しいテーブルで始める
-  - 段階6で新しい DB に切り替える。旧アプリの回答は引き継がない
+  - 移行前のスキルシート作成アプリの回答は引き継がない
   - 開発環境では、`docker compose down -v` でボリュームを消してから使う
 - シートは1行で持ち、回答は文言つきの回答として jsonb の列に入れる。グループと回答の子テーブルは持たない
 - 文言つきの回答の形
@@ -547,6 +551,15 @@
   - 日時は、アプリでは UTC の時刻で扱う（Spring Boot 版は `Instant`、Go 版は `time.Time`）
 
 - シートのテーブルに、版の列と `share_token` の列は持たない
+- PDF のテーブルは `sheet_pdfs`（V1 に含める）
+
+  | 列           | 型                                    | 内容                                                      |
+  | ------------ | ------------------------------------- | --------------------------------------------------------- |
+  | `sheet_id`   | `uuid`（主キー、`not null`）          | シートの ID。`sheets (id)` への外部キー（`on delete cascade`） |
+  | `content`    | `bytea`（`not null`）                 | PDF の中身                                                |
+  | `created_at` | `timestamptz`（`not null`）           | 作った日時                                                |
+  - 外部キーの制約の名前：`fk_sheet_pdfs_sheet_id`
+  - 主キーがインデックスを兼ねるので、別のインデックスは足さない
 
 ## CI
 
@@ -561,39 +574,52 @@
 ## PDF 生成
 
 - 描画は、結果ページを Chromium で開いて印刷する。画面と PDF で描画を分けない
-- 描画の口（`PdfRenderer`）を共通にし、描画役ごとに実装を差し替える
-  - PDF 用のコンテナ：HTTP で頼み、PDF を応答の本文で受け取る
-  - Lambda：同期の呼び出しで頼む。PDF の受け取り方は、呼び出し方とあわせて実装のときに決める
-- 配布する Go 版は、PDF 用のコンテナを使う。Lambda は、求められたら足す
-- Spring Boot 版は両方を持つ。開発環境は PDF 用のコンテナ、公開デプロイは Lambda を使う
+- 描画役
+  - PDF 用のコンテナの Gotenberg（Chromium だけのイメージ、9系）だけを作る。Spring Boot 版と Go 版で同じ
+  - Lambda は、求められたら足す
+  - 描画のインターフェース（`PdfRenderer`）を置き、描画役の実装を差し替えられる形にする
+  - HTTP で頼み、PDF を応答の本文で受け取る
+  - 描画役には結果ページの URL を渡して開かせる。HTML を送る形にはしない
+- 描画役が開く URL
+  - 環境変数 `PDF_PAGE_URL` で、`PUBLIC_URL` とは別に持つ。開くのは `PDF_PAGE_URL` ＋ `/#/result?id=…`
+  - 未設定なら `PUBLIC_URL` と同じ
+  - 配布する compose：`PDF_PAGE_URL=http://app:8080`。開発の compose：`PDF_PAGE_URL=http://frontend:5173`
+  - Gotenberg が開いてよい URL は、`--chromium-allow-list` に書く。開発の compose には、`frontend:5173` と Google Fonts を書く
+- Gotenberg の URL
+  - 環境変数 `GOTENBERG_URL`。必須で、未設定か、`http`・`https` の URL として読めなければ、起動を止める
+- 印刷の設定：A4、余白は上下 15mm・左右 10mm、`print` のメディア、ライトモード。背景は印刷しない（Gotenberg の既定）
+- 描画役を待つ時間：接続は5秒、読み取りは40秒（Gotenberg の打ち切りの既定、30秒より長くする）
 - API とフロントの動きは、版や描画役によらず揃える
 - フロントとバックエンドの間は、依頼とポーリングの形にする。バックエンドは、裏の処理で描画役の終わりを待つ
 - 生成は、PDF のボタンを押したときに、PDF 生成の API（「シートの API」）で依頼する。再試行も同じ API を使う
 - 依頼は、保存の処理のコミットの後に行う
   - Spring Boot 版は、トランザクションの外のメソッドから、保存のメソッド（`@Transactional`）と依頼を順に呼ぶ
   - Go 版は、コミットしてから依頼の関数を呼ぶ
-- PDF は DB の別の表（`sheet_pdfs`）に持つ。シートの ID を外部キーにし、`on delete cascade` でシートと一緒に消す
+- PDF は DB の別の表（`sheet_pdfs`。「DB とデータ」）に持ち、`on delete cascade` でシートと一緒に消す
 - 配信は、バックエンドのダウンロード用のエンドポイントで行う。S3 は使わない
-- 完了は `sheet_pdfs` の行の有無で判断し、生成中と失敗はバックエンドのメモリに持つ
-- `/status` は状態（ready・generating・failed）だけを返す。ダウンロードの URL は返さない。記録が無い場合は failed として扱う
+- 状態
+  - 完了は `sheet_pdfs` の行の有無で判断する。バックエンドのメモリには、生成中だけを持つ
+  - 失敗は記録しない。行も生成中の記録も無ければ failed として扱う（PDF を一度も頼んでいないシートも同じ）
+  - `/status` は状態（ready・generating・failed）だけを返す。ダウンロードの URL は返さない
 - `/status` とダウンロードは、先にシートの有無と期限を確かめる（「シートの API」）
   - `/status` の判定の順序：シートの確認 → 行がある → ready、生成中 → generating、それ以外 → failed
-- 二重の生成の防止は、状態で判定する
-  - 依頼のとき：「無いか失敗なら生成中にし、そうでなければ何もしない」を1回の操作で行い、その後で `sheet_pdfs` の行を確かめる。行があれば状態を消して終える
-    - Spring Boot 版は `ConcurrentHashMap.compute`、Go 版は `sync.Mutex` のロックの中で行う
-  - 生成の処理：描画 → `sheet_pdfs` に保存 → コミットの後にメモリの状態を消す。例外なら失敗にする
+- ダウンロードで PDF がまだ無いとき（生成中・失敗・頼んでいない）は 404。`type` は `/problems/pdf-not-ready` で、3つを同じ応答にする
+- ファイル名は、CSV と同じ設定（`fileName`）と規則（「CSV」のファイル名）で作り、拡張子は `.pdf`。`{date}` は、ダウンロードしたときの日付
+- 二重の生成の防止は、生成中の記録で判定する
+  - 依頼のとき：生成中の記録に足す操作を1回で行い、すでに生成中なら何もしない。その後で `sheet_pdfs` の行を確かめ、行があれば記録を消して終える
+    - Spring Boot 版は `ConcurrentHashMap` のキーの集合、Go 版は `sync.Mutex` のロックの中で行う
+  - 生成の処理：描画 → `sheet_pdfs` に保存 → コミットの後に生成中の記録を消す。例外のときも記録を消す（failed になる）
+  - 失敗の後は、同じ PDF 生成の API で頼み直せる
   - 依頼の入口は、PDF 生成の API だけにする。`regenerate` は持たない
   - PDF 生成の API は、保存の処理を通った後は、PDF の状態（生成中・完了・失敗）によらず 202 を返す。保存の処理のエラーは、ほかの共有操作と同じに返す
-  - `LambdaPdfService` の `lastInvokedAt` と、その定期削除は無くす
   - バックエンドが1台で動く前提（`SaveRateLimiter` と同じ）
-- 描画役に同時に頼む数の上限は、バックエンドで掛ける。Lambda のときも同じ仕組みにする
-  - 件数に上限のある待ち行列で待たせ、あふれたら失敗にする
-  - Spring Boot 版は PDF 専用の `ThreadPoolTaskExecutor`（スレッド数＝同時に頼む数、`queueCapacity`＝待ち行列の数）。あふれたときの `TaskRejectedException` で失敗にする
-  - Go 版は、容量つきのチャネル（待ち行列）と、同時に頼む数だけ起動した goroutine。`select` の `default` で、あふれたら失敗にする
-  - 同時に頼む数と待ち行列の数は、環境変数で設定する。既定値は、描画役を決めてメモリの使い方を測ってから決める
-- 描画役
-  - PDF 用のコンテナは Gotenberg（Chromium だけのイメージ、9系）を使う
-  - Lambda も Gotenberg の Lambda 向けイメージにそろえる（仮決定）。実装で問題が出たら、Spring Boot 版の Lambda は `aws-lambda/` の実装を、PDF を同期で返す形に書き換えて使う
+- 描画役に同時に頼む数の上限は、バックエンドで掛ける
+  - 件数に上限のある待ち行列で待たせ、あふれたら描画を頼まない（failed になる。PDF 生成の API は 202 のまま）
+  - Spring Boot 版は PDF 専用の `ThreadPoolTaskExecutor`（スレッド数＝同時に頼む数、`queueCapacity`＝待ち行列の数）。あふれたときの `TaskRejectedException` で判定する
+  - Go 版は、容量つきのチャネル（待ち行列）と、同時に頼む数だけ起動した goroutine。`select` の `default` で、あふれたかを判定する
+  - 環境変数：`PDF_MAX_CONCURRENCY`（同時に頼む数、1〜6）・`PDF_MAX_QUEUE_SIZE`（待ち行列の数、0〜100）。読めない値か範囲の外なら、起動を止める
+  - 上限の6は、Gotenberg が同時に動かせる数の上限
+  - 既定値は仮に 2 と 10。Gotenberg のメモリの使い方を測ってから決める
 
 ## CSV
 
@@ -602,7 +628,8 @@
 - ボタンは自分の結果ページにだけ出す。共有ビューには出さない
 - ファイル名
   - `Content-Disposition` で指定する。ASCII の代わりの名前（`filename`）と、UTF-8 の名前（`filename*`。RFC 8187）の両方を書く（RFC 6266 の形）
-  - `{name}` に差し込む名前の、ファイル名に使えない文字（`\ / : * ? " < > |` と制御文字）を、`_` に置き換えてから差し込む。文字の組は `csv.fileName` のスキーマと同じ
+  - 表示設定の `fileName` に、拡張子 `.csv` を付ける
+  - `{name}` に差し込む名前の、ファイル名に使えない文字（`\ / : * ? " < > |` と制御文字）を、`_` に置き換えてから差し込む。文字の組は `fileName` のスキーマと同じ
     - 置き換えるのはファイル名だけ。保存する名前と、CSV の中身・画面は変えない
   - `{date}` は、サーバーの時刻で決める（下の「時間帯」）
 - 文字コードは UTF-8 で、先頭に BOM を付ける。`Content-Type` は `text/csv; charset=UTF-8`

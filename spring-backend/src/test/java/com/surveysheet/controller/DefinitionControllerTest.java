@@ -38,9 +38,9 @@ class DefinitionControllerTest {
             new Definition.Group("common", "共通", false, null,
                 List.of(new Definition.Question(1, "Q", "案内", List.of(new Definition.Item(1, "Slack"))))),
             new Definition.Group("eng", "エンジニア", true, "開発者向け", List.of()))),
-        new Display("アンケート", new Display.Scale("評価", List.of("1", "2", "3", "4", "5")), Map.of(),
+        new Display("アンケート", "{name}", new Display.Scale("評価", List.of("1", "2", "3", "4", "5")), Map.of(),
             new Display.Top(null, "見出し"), new Display.Result("{name}のアンケート"),
-            new Display.Csv("{name}", "評価項目")));
+            new Display.Csv("評価項目")));
     when(service.getDefinition()).thenReturn(definition);
     when(service.getUserNameMaxLength()).thenReturn(20);
 
@@ -55,6 +55,7 @@ class DefinitionControllerTest {
         .andExpect(jsonPath("$.survey.groups[1].description").value("開発者向け"))
         .andExpect(jsonPath("$.display.top", hasKey("banner")))
         .andExpect(jsonPath("$.display.top.banner").value(nullValue()))
+        .andExpect(jsonPath("$.display.fileName").value("{name}"))
         .andExpect(jsonPath("$.display.csv.itemHeading").value("評価項目"))
         .andExpect(jsonPath("$.limits.userNameMaxLength").value(20));
   }

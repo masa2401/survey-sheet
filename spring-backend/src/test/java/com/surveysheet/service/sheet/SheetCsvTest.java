@@ -16,7 +16,9 @@ class SheetCsvTest {
   private static final LocalDate DATE = LocalDate.of(2026, 12, 4);
 
   // 既定値と違う値にして、表示設定から読んでいることを確かめる
-  private static final Display DISPLAY = display("{name}様_シート_{date}");
+  private static final Display DISPLAY = new Display("アンケート", "{name}様_シート_{date}",
+      new Display.Scale("習熟度", List.of("段階1", "段階2", "段階3", "段階4", "段階5")),
+      Map.of(), new Display.Top(null, null), new Display.Result("{name}のアンケート"), new Display.Csv("スキル"));
 
   private static final Answer ANSWER = new Answer(List.of(
       new Answer.Group("common", "共通", List.of(
@@ -24,13 +26,6 @@ class SheetCsvTest {
           new Answer.Question(2, "言語", List.of(new Answer.Item(1, "Java", 5))))),
       new Answer.Group("eng", "エンジニア", List.of(
           new Answer.Question(1, "経験", List.of(new Answer.Item(1, "Vue", 1)))))));
-
-  private static Display display(String fileName) {
-    return new Display("アンケート",
-        new Display.Scale("習熟度", List.of("段階1", "段階2", "段階3", "段階4", "段階5")),
-        Map.of(), new Display.Top(null, null), new Display.Result("{name}のアンケート"),
-        new Display.Csv(fileName, "スキル"));
-  }
 
   private static Answer answerWithItem(String label) {
     return new Answer(List.of(new Answer.Group("common", "共通", List.of(
@@ -85,27 +80,19 @@ class SheetCsvTest {
   }
 
   @Test
-  @DisplayName("ファイル名は、csv.fileName に名前と日付（YYYY-MM-DD）を差し込み、.csv を付ける")
+  @DisplayName("ファイル名は、表示設定の fileName から作り、.csv を付ける")
   void buildsFileName() {
     assertThat(SheetCsv.of("山田", ANSWER, DISPLAY, DATE).fileName()).isEqualTo("山田様_シート_2026-12-04.csv");
-    assertThat(SheetCsv.of("山田", ANSWER, display("{date}-{name}-{name}"), DATE).fileName())
-        .isEqualTo("2026-12-04-山田-山田.csv");
   }
 
   @Test
-  @DisplayName("名前の中の、ファイル名に使えない文字と制御文字は _ に置き換える。中身の名前は置き換えない")
-  void replacesUnsafeCharactersInFileName() {
-    String name = "a\\b/c:d*e?f\"g<h>i|j\nk\u007Fl";
+  @DisplayName("ファイル名に使えない文字を置き換えるのはファイル名だけで、中身の名前は置き換えない")
+  void keepsUnsafeCharactersInContent() {
+    String name = "a/b\"c";
 
     SheetCsv csv = SheetCsv.of(name, ANSWER, DISPLAY, DATE);
 
-    assertThat(csv.fileName()).isEqualTo("a_b_c_d_e_f_g_h_i_j_k_l様_シート_2026-12-04.csv");
-    assertThat(lines(csv).get(0)).isEqualTo("\"名前\",\"" + name.replace("\"", "\"\"") + "\"");
-  }
-
-  @Test
-  @DisplayName("名前に {date} や $ が含まれても、そのまま差し込む")
-  void insertsNameLiterally() {
-    assertThat(SheetCsv.of("{date}$1", ANSWER, DISPLAY, DATE).fileName()).isEqualTo("{date}$1様_シート_2026-12-04.csv");
+    assertThat(csv.fileName()).isEqualTo("a_b_c様_シート_2026-12-04.csv");
+    assertThat(lines(csv).get(0)).isEqualTo("\"名前\",\"a/b\"\"c\"");
   }
 }

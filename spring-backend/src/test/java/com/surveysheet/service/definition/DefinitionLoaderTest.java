@@ -133,10 +133,11 @@ class DefinitionLoaderTest {
       Display display = loaded(SURVEY, "{}").display();
 
       assertThat(display.appName()).isEqualTo("アンケート");
+      assertThat(display.fileName()).isEqualTo("{name}_アンケート_{date}");
       assertThat(display.scale()).isEqualTo(new Display.Scale("評価", DisplayDefaults.SCALE_LEVELS));
       assertThat(display.groupIcons()).isEmpty();
       assertThat(display.result().heading()).isEqualTo("{name}のアンケート");
-      assertThat(display.csv()).isEqualTo(new Display.Csv("{name}_アンケート_{date}", "評価項目"));
+      assertThat(display.csv()).isEqualTo(new Display.Csv("評価項目"));
     }
 
     @Test

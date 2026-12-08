@@ -44,6 +44,26 @@
       "name": "app.api-public-url",
       "type": "java.lang.String",
       "description": "ブラウザから見た API の URL。未設定なら app.public-url と同じ"
+    },
+    {
+      "name": "app.pdf-page-url",
+      "type": "java.lang.String",
+      "description": "Gotenberg から見た画面の URL。未設定なら app.public-url と同じ"
+    },
+    {
+      "name": "app.gotenberg-url",
+      "type": "java.lang.String",
+      "description": "バックエンドから見た Gotenberg の URL"
+    },
+    {
+      "name": "pdf.max-concurrency",
+      "type": "java.lang.Integer",
+      "description": "Gotenberg に同時に頼む数（1〜6）"
+    },
+    {
+      "name": "pdf.max-queue-size",
+      "type": "java.lang.Integer",
+      "description": "PDF の生成の順番を待てる数（0〜100）"
     }
   ]
 }

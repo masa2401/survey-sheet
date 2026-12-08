@@ -1,6 +1,7 @@
 {
   "$schema": "../../schema/display.schema.json",
   "appName": "スキルシート作成ページ",
+  "fileName": "{name}様_スキルシート_{date}",
   "scale": {
     "name": "習熟度",
     "levels": [
@@ -23,7 +24,6 @@
     "heading": "{name} 様のスキルシート"
   },
   "csv": {
-    "fileName": "{name}様_スキルシート_{date}",
     "itemHeading": "スキル・技術要素"
   }
 }

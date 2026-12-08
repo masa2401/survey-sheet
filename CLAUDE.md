@@ -12,7 +12,6 @@
 | ----------------- | --------------------------------------------------------------------------------------------- |
 | `vue-frontend/`   | Vue 3、TypeScript、shadcn-vue（Reka UI）、Tailwind v4、Pinia、Vite                           |
 | `spring-backend/` | Spring Boot（Java 25）、PostgreSQL、Flyway                                                    |
-| `aws-lambda/`     | PDF 生成（Puppeteer、コンテナイメージ）                                                       |
 | `schema/`         | 設問の定義と表示設定の JSON Schema                                                            |
 | `surveys/`        | 設問の定義と表示設定（1つのアンケートを1つのフォルダに置く。今はスキルシートのサンプルだけ） |
 | `docs/`           | 方針・決定事項・引き継ぎ                                                                      |

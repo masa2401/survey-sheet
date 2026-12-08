@@ -3,7 +3,6 @@ package com.surveysheet.service.sheet;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -17,20 +16,9 @@ public record SheetCsv(String fileName, String content) {
 
   private static final Pattern FORMULA_PREFIX = Pattern.compile("^[=+\\-@\\t\\r]");
 
-  // csv.fileName のスキーマが断っている文字と同じ組
-  private static final Pattern UNSAFE_FILE_NAME = Pattern.compile("[\\\\/:*?\"<>|\\p{Cc}]");
-
-  private static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|date)\\}");
-
   public static SheetCsv of(String userName, Answer answer, Display display, LocalDate date) {
-    return new SheetCsv(fileName(display.csv().fileName(), userName, date), content(userName, answer, display));
-  }
-
-  private static String fileName(String template, String userName, LocalDate date) {
-    String name = UNSAFE_FILE_NAME.matcher(userName).replaceAll("_");
-    String replaced = PLACEHOLDER.matcher(template)
-        .replaceAll(m -> Matcher.quoteReplacement(m.group(1).equals("name") ? name : date.toString()));
-    return replaced + ".csv";
+    return new SheetCsv(SheetFileName.of(display.fileName(), userName, date, "csv"),
+        content(userName, answer, display));
   }
 
   private static String content(String userName, Answer answer, Display display) {

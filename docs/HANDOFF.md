@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-最終更新：2026-12-07
+最終更新：2026-12-08
 
 ## 現在地
 
@@ -14,29 +14,33 @@
   - 処理は `service/definition/` の普通のクラス、Spring とつなぐのは `DefinitionService`、エラーの表示は `StartupFailureAnalyzer`
   - `schema/` は `pom.xml` のリソースでクラスパスに取り込み、開発の compose は `schema/`・`surveys/` をマウントする
   - 本番の `Dockerfile` のビルドの `context` は、リポジトリ直下（`deploy.yml` も同じ）
-- シートの API の土台（DB の V1、組み立て・URL 共有・読み出し）を、Spring Boot 版で作った（作業ブランチ）
+- シートの API（土台・CSV・PDF の単位）を、Spring Boot 版で作り終えた（作業ブランチ）
   - 入口は `SheetController`、保存・照合・期限の確認は `SheetService`、定義との照合と文言つきの回答の組み立ては `service/sheet/AnswerAssembler`（普通のクラス）
   - 同時に届いた同じ冪等キーは、`SheetRepository.insertIfAbsent`（`ON CONFLICT DO NOTHING`）で1行にまとめる
-  - 回数制限は `SaveRateLimiter`、IP の取り方は `TrustedProxies`（設定は `TrustedProxiesConfig`）、共有 URL は `PublicUrl`、本文の上限は `config/RequestBodyLimitFilter`、エラーの応答は `GlobalExceptionHandler`
-  - V1 は `V1__create_sheets.sql` に作り直した。開発環境は `docker compose down -v` でボリュームを消してから使う
-  - 古い PDF のコード（`PdfController`・`LambdaPdfService`・`SheetSavedEvent`・`PdfStatusResponse`・`AwsClientConfig`）、`aws.*` の設定、AWS の依存、`FRONTEND_BASE_URL` は消した
-  - `aws-lambda/` と、`deploy.yml`・`test.yml` の Lambda のジョブは残っている
-- シートの API の CSV の単位（`POST /api/sheets/csv`・`GET /api/sheets/{id}/csv`）を、Spring Boot 版で作った（作業ブランチ）
-  - ファイル名と中身の組み立ては `service/sheet/SheetCsv`（普通のクラス）、シートの確認と日付は `SheetService.csv`、ダウンロードの URL は `PublicUrl.csvDownload`
-  - `API_PUBLIC_URL` を足した。開発の compose に `API_PUBLIC_URL` と `TZ` を書いた（反映には、バックエンドのコンテナの作り直しが要る）
-- バックエンドのテストは、`./mvnw test` で通ることを確認済み
+  - 回数制限は `SaveRateLimiter`、IP の取り方は `TrustedProxies`（設定は `TrustedProxiesConfig`）、共有・描画役が開く・ダウンロードの URL は `SheetUrls`、本文の上限は `config/RequestBodyLimitFilter`、エラーの応答は `GlobalExceptionHandler`
+  - CSV：ファイル名は `service/sheet/SheetFileName`（PDF と共用）、中身は `service/sheet/SheetCsv`（どちらも普通のクラス）。シートの確認と日付は `SheetService.csv`
+  - PDF：依頼・状態・ダウンロードは `SheetPdfService`、Gotenberg への依頼は `service/pdf/GotenbergPdfRenderer`（`PdfRenderer` の実装）、待ち行列は `config/PdfConfig` の `pdfExecutor`、PDF の行は `SheetPdf`・`SheetPdfRepository`
+  - V1 は `V1__create_sheets.sql` に作り直した（`sheet_pdfs` も含む）。V1 を変えたので、開発環境は DB のボリューム（`survey-sheet_pgdata`）を消してから使う
+  - 開発の compose に、Gotenberg（`gotenberg/gotenberg:9.12.0-chromium`。ポートは公開しない）と、`API_PUBLIC_URL`・`TZ`・`PDF_PAGE_URL`・`GOTENBERG_URL` を書いた（反映には、バックエンドのコンテナの作り直しが要る）
+    - Gotenberg の起動と、`--chromium-allow-list` の効き方（一覧の外は 403）は確認済み
+    - Gotenberg の `--chromium-max-queue-size` は既定（上限なし）のまま。同時に頼む数は、バックエンドが6以下に抑える
+    - Gotenberg のメモリの上限は、仮に 1G
+  - 開発の画面からは、まだ PDF を作れない（フロントが旧い API を呼んでいる。Gotenberg が開いたページから API に届くための調整も、段階4で決める）
+  - 古い PDF のコード、`aws.*` の設定、AWS の依存、`FRONTEND_BASE_URL`、`aws-lambda/`、`deploy.yml`・`test.yml` の Lambda のジョブは消した
+- バックエンドのテストは、`./mvnw test` で通ることを確認済み（182件）
 - バックエンドのパッケージは `com.surveysheet` に改名した
 - 決定済み（`DECISIONS.md`）
   - 定義の API の形（パス・`selectable` の印・`limits`・値が無い項目は `null`。アイコンの配信を除く）。表示設定は既定値を当てて返す
   - シートの API と DB の形（組み立て・URL 共有・PDF 生成・CSV・読み出しのパス、冪等キー、応答の形、エラーの `type`、回数制限、IP の取り方、期限、公開の URL、本文の上限、テーブルと列の名前）
   - 自分の結果ページの流れ（組み立ての API で表示し、URL 共有・PDF・CSV を押したときに保存する）
-  - PDF の構成。描画役は Gotenberg（Lambda は仮決定）。生成は PDF のボタンを押したときに始める
+  - PDF の構成（描画役は Gotenberg だけ、描画役が開く URL、状態の持ち方、PDF がまだ無いときの 404、`sheet_pdfs`、同時に頼む数と待ち行列）。生成は PDF のボタンを押したときに始める
   - フロントの読み込みと状態（読み込みの場所、失敗したときの表示、定義の API の応答の置き場所、回答の状態の形、版の確認）
   - CSV はバックエンドで作る。星の表示と凡例はフロントで作る
-  - CSV のファイル名（`Content-Disposition` の形、使えない文字の置き換え）、BOM、時間帯（`TZ`）
+  - CSV と PDF のファイル名（表示設定の `fileName` を共用、`Content-Disposition` の形、使えない文字の置き換え）、CSV の BOM、時間帯（`TZ`）
   - 名前の上限は管理者が設定する。管理者に渡す設定ファイルは `config.json`
   - 定義ファイルの検証とエラーの一覧の形
   - 共用するテスト用の定義の形
+  - 公開デプロイは、とりあえず考えない
 - コードの名前の見直しが終わった（「実装のときに変える名前」）
 - フロントは、移行前のスキルシート作成アプリのまま
   - 旧い API（`POST /api/sheets`、`/api/pdf/{id}/…`）を呼んでいるので、今のバックエンドとは保存と PDF がつながらない
@@ -48,7 +52,6 @@
 
 - 改修のコードは、すべて終わってから `main` に取り込む。途中の区切りで CI を通す必要はない
 - API の仕様を先に確定させる。手戻りが少なければ、作業の順番は問わない
-- シートの API は、土台 → CSV → PDF の単位で作る。単位ごとに、下の「実装のときに決めること」を確かめる
 
 ## 完成形のイメージ（段階4を終えた時点）
 
@@ -60,13 +63,10 @@
 - 自分の結果ページは、組み立ての API の応答を表示する。名前を確定しても保存しない
 - URL 共有・PDF・CSV を押すと、冪等キーつきで保存してから、それぞれの操作を行う。保存した時点で名前を固定する
 - 共有ビューと PDF は、保存したシートをそのまま表示する
-- CSV は、バックエンドが保存したシートから作る
+- CSV と PDF は、バックエンドが保存したシートから作る（済み）
 
 ## 次の作業の候補
 
-順番は決めていない。
-
-- シートの API の PDF の単位（`POST /api/sheets/pdf`・`GET /api/sheets/{id}/pdf/status`・`GET /api/sheets/{id}/pdf`）
 - フロントを、定義の API から画面を組み立てる形にする（段階3）
 
 ## 実装のときに決めること
@@ -75,6 +75,7 @@
 
 - `index.html` の `<title>` と、読み込み中の表示（`<div id="app">` の中に置くか）
 - PDF の描画役が待つ `data-pdf-ready` が、定義とシートの読み込みの後に付くかを確かめる
+- Gotenberg が開いたページ（`PDF_PAGE_URL`）から API に届くための調整（Vite の設定など）
 - PDF・CSV のダウンロードのしかた
   - 今は `ShareButton.vue` の `handlePdfDownload` で `window.open` している。ダウンロード用のエンドポイントが 410 を返すと、新しいタブにエラーの JSON が出る
 - 版が変わったときの一文を出す画面
@@ -85,16 +86,9 @@
 - URL 共有の API が失敗したときのボタンの表示（`ShareUrlButton.vue`。今は代わりにクエリ方式の URL をコピーしている）
 - タブの間の状態の同期（入れるかどうかも含めて）
 
-バックエンドの PDF の単位。
+バックエンド。
 
-- PDF の描画役をどこまで作るか。Lambda を持ち続けるか
-- PDF の描画役が開く URL（compose の中のコンテナの名前）と、公開の URL との違い
-- ready になる前に、PDF のダウンロードの URL を開かれたときの返し方
-- 文書に残る、Spring Boot 版の公開デプロイと Lambda を前提にした記述の扱い（`DECISIONS.md` の「リポジトリと配布」「PDF 生成」、`ROADMAP.md` の段階5・6）
-
-バックエンドのそのほか。
-
-- `config.json` から環境変数へ渡す仕組み（段階8で決めてもよい）
+- `config.json` から環境変数へ渡す仕組み（段階7で決めてもよい）
 
 ## 実装のときに変える名前
 
@@ -153,37 +147,10 @@ e2e のロケーター（`data-slot`）。
 
 ## 実装のときに確かめること
 
-- 描画役を待つ時間の上限（HTTP クライアントと SDK の読み取りのタイムアウト）を、描画役の時間の上限（Gotenberg の `API_TIMEOUT`、既定30秒。Lambda のタイムアウト）より長くする
-- PDF の失敗の記録を消す時期（再試行のときと、残った記録の定期削除）
 - フロントの60秒の打ち切りは、`/status` が failed を返すようになっても、受け皿として残す
-- PDF のサイズ（DB の容量と、Lambda の同期の応答の上限 6MB に対して）
-- Gotenberg（v9.6.0 のソースで確認した内容）
-  - 今の `aws-lambda/src/index.ts` の処理との対応
-    - 許可するオリジン：`--chromium-allow-list`（正規表現）
-    - ライトモード：`emulatedMediaFeatures` に `{"prefers-color-scheme":"light"}`（JSON のオブジェクト）
-    - 待ち合わせとエラーの判定：`waitForExpression`。式は Promise の結果を待ち、例外なら 400、時間切れなら 503 になる
-    - A4・余白：`paperSize=A4`、`marginTop=15mm` など
-    - 背景：`printBackground` の既定値が false
-  - 待ち合わせの式の案
-
-    ```js
-    (async () => {
-      if (document.querySelector('[data-pdf-error]'))
-        throw new Error('pdf-error');
-      if (!document.querySelector('[data-pdf-ready]')) return false;
-      await document.fonts.ready;
-      return true;
-    })();
-    ```
-
-  - 許可の一覧は、ページが読み込むすべてのリクエストに掛かる。Google Fonts（`fonts.googleapis.com`・`fonts.gstatic.com`）も入れないと、フォントが止められ、イメージの `fonts-noto-cjk` で描かれる
-  - ライトモードの指定は、ページの読み込みの後に行われる（Puppeteer は読み込みの前）。`index.html` のテーマのスクリプトと `useColorMode`（初期値 `auto`）で、ライトで描かれるかを確かめる
-  - `--chromium-max-concurrency`（既定6、上限6）と `--chromium-max-queue-size`（既定0。あふれると 429）を、バックエンドの上限とどう組み合わせるか
-- Gotenberg の Lambda 向けイメージ（`build/Dockerfile` の `gotenberg-aws-lambda-chromium`）
-  - AWS Lambda Web Adapter を使い、応答はまとめて返す方式（`AWS_LWA_INVOKE_MODE=buffered`）
-  - バックエンドからの呼び出し方（関数 URL に IAM の署名を付けて HTTP で送るか、SDK の Invoke に HTTP の形のイベントを渡すか）
-  - Lambda のイメージは ECR に置く必要がある。`deploy.yml` の「Build and push Lambda image」を、Gotenberg のイメージを取得して ECR に push する形に変える
-  - Docker Hub での Lambda 向けイメージのタグ名
+- PDF のサイズ（DB の容量に対して）
+- Gotenberg のメモリの使い方を測り、`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE` の既定値（仮に 2 と 10）と、compose のメモリの上限（仮に 1G）を決める
+- Gotenberg のライトモードの指定は、ページの読み込みの後に行われる。`index.html` のテーマのスクリプトと `useColorMode`（初期値 `auto`）で、ライトで描かれるかを確かめる
 
 ## 段階3で行うこと
 
@@ -218,6 +185,7 @@ e2e のロケーター（`data-slot`）。
   - `api.ts` のパスと、リクエスト・応答の形
   - `useMergedSurvey.ts` は無くなる。`sheetMapper.ts`（`toSheetDto`・`toSurveyState`）、`ResultPage.vue`（`handleNameCommitted` の保存と、共有ビューの経路）、それぞれのテスト
   - ストアと共有メニュー：`useSurveyStore.ts` の `savedDataSnapshot`・`isIdVerified`・`getSavedIdOrSave`、`ShareButton.vue` の `openMenu`・`preparePdf`・`handlePdfRetry`、`usePdfStatus.ts` の `refreshDownloadUrl`・`requestRegeneration`（`request` と `retry` は PDF 生成の API を呼ぶ1つの操作にまとめる）
+  - Lambda を指すコメントと名前を、Gotenberg に合わせて直す：`usePdfStatus.ts`・`shareUtils.ts`・`capture/00-warmup.spec.ts` のコメント、`e2e/share.spec.ts` の describe の名前
   - e2e：共有ビューのモック（`e2e/mocks.ts`）の応答の形
 - 名前の先頭の文字の確認をやめる（段階4）
   - `useNameCommit.ts` の `errorMessage`・`INVALID_PREFIX_MESSAGE`、`EditableNameHeading.vue` の名前のエラーの表示、`constants.ts` の `FORMULA_PREFIX`
@@ -225,25 +193,18 @@ e2e のロケーター（`data-slot`）。
 - クエリ方式の共有を、フロントの作業のときに削除する（段階4）
   - 削除の対象：`shareUtils.ts` の圧縮・展開、`lz-string`、`ResultPage.vue` と `router/index.ts` の `data=`、関連するテスト、e2e の `share.spec.ts` と `e2e/pages/ResultPage.ts` の `data=` の扱い
   - あわせて `isBackendEnabled()` を無くす（PDF ボタンの表示（`ShareButton.vue`）や `api.ts` でも使っている）
-- PDF のファイル名の指定（`Content-Disposition`）を、Lambda（`aws-lambda/src/index.ts:58`）からバックエンドのダウンロード用のエンドポイントに移し、`filename="skillsheet.pdf"` を汎用の名前にする（段階5）
-- 開発環境の `docker-compose.yml` に Gotenberg のコンテナを足す（段階5）
-- Lambda を Gotenberg にそろえたら、`aws-lambda/` と `test.yml` の `lambda-build-check` を削除する（段階5）
-- `aws-lambda/` を使い続ける場合は、`page.pdf()` の `printBackground: true` を外す（段階5）
 - `API_PUBLIC_URL` を、別デプロイへの切り替えの印にも使うかを確かめる（段階5）
-- 本番での `surveys/` の渡し方を、デプロイ先に合わせて決める（段階6）
-  - 今の本番のイメージには `surveys/` が入っていないので、そのままでは起動しない（`SURVEY_DIR` が無いと起動を止める）
-  - 候補：イメージに入れる、実行するときにマウントする、両方
-- `deploy.yml` の自動実行を戻すときに、`on:` と、`github.event.workflow_run` を使う `if:` の条件を作り直す（段階6。今の `on:` は `workflow_dispatch` だけなので、手動で実行しても `flags` のジョブが飛ばされ、何もデプロイされない）
-- `TheFooter.vue` の GitHub のリンク先（旧リポジトリ `FullStack-CreateSkillSheet`）を差し替える（段階8）
+- `TheFooter.vue` の GitHub のリンク先（旧リポジトリ `FullStack-CreateSkillSheet`）を差し替える（段階7）
 
 ## 未着手の整理
 
 - `README.md` を、利用者向けの導入手順書に書き換える（時期は未定）
   - スキーマの解説もここに書く（`additionalProperties` で書き間違いを検出していること、グループの合計10件・項目の総数500件の上限など）
+  - 今の `README.md` には、移行前のアプリの構成（AWS Lambda での PDF 生成など）の図と説明が残っている
 
 ## 未決事項
 
-- 段階7で Go のスキーマのライブラリを選ぶときに確かめること（Java の networknt 3.x では、次のとおり確認済み）
+- 段階6で Go のスキーマのライブラリを選ぶときに確かめること（Java の networknt 3.x では、次のとおり確認済み）
   - 正規表現の `\p{Cc}`・`\p{Zs}` が使えるか（Java：使える。Ajv・VS Code・Go の標準の正規表現も確認済み）
   - `maxLength` を Unicode の文字数（コードポイントの数）で数えるか（Java：コードポイントで数える）
   - キーの重複のエラーに、行番号などの位置の情報が付くか（Java：Jackson の例外から行・列・キーの並びが取れる。Go は v2 のエラーで確かめる）
@@ -257,11 +218,14 @@ e2e のロケーター（`data-slot`）。
 - 2つ目のサンプル定義のテーマ（機能の改修が終わってから選ぶ）
   - `selectableGroups` が0件の構成にすると、看板の例も示せる
   - 候補：研修・イベントの満足度（参加したセッションをチェックする）、社内ツールの利用状況、店舗・サービスの評価
-- 段階7で、Go 版の `Content-Disposition` の書き方を確かめる（`filename` と `filename*` の両方を書く形。この Mac に Go が無く未確認）
-- Go 版で `schema/` をどう取り込むか（段階7）
+- 段階6で、Go 版の `Content-Disposition` の書き方を確かめる（`filename` と `filename*` の両方を書く形。この Mac に Go が無く未確認）
+- Go 版で `schema/` をどう取り込むか（段階6）
   - `//go:embed` は `..` を含むパスを書けないので、モジュールを `go-backend/` などに置くと、直下の `schema/` を直接埋め込めない
-- 配布物の組み方（段階8）
+- 配布物の組み方（段階7）
   - 案：リリースごとに、イメージの版と設定ファイル一式を組にして配る
+- 公開デプロイを考えるときに確かめること
+  - 本番での `surveys/` の渡し方。今の本番のイメージには `surveys/` が入っていないので、そのままでは起動しない（`SURVEY_DIR` が無いと起動を止める）。候補：イメージに入れる、実行するときにマウントする、両方
+  - `deploy.yml` の自動実行を戻すときに、`on:` と、`github.event.workflow_run` を使う `if:` の条件を作り直す。今の `on:` は `workflow_dispatch` だけなので、手動で実行しても `flags` のジョブが飛ばされ、何もデプロイされない
 - ライセンス（開発が進んでから決める）
 - レンタルサーバーで動く PHP 版を作るか
 - `vue-frontend` の TypeScript 6 への移行
@@ -274,7 +238,6 @@ e2e のロケーター（`data-slot`）。
 
 - `vue-frontend` には moderate の脆弱性が25件残っている。上流の更新を待つ
   - `minimatch`（<11.0.1）と `glob`（<14.0.2）。どちらも開発用の依存（ESLint 9 系、prettier のプラグイン、`@vue/test-utils`）
-- `aws-lambda` の脆弱性は0件
 - `@vitest/eslint-plugin` はロックファイル上 1.6.27
   - 1.6.28 は TypeScript 6 以上が前提のため、引数なしの `npm update` は衝突で止まる
   - 更新は、対象のパッケージを指定して行う
@@ -282,5 +245,4 @@ e2e のロケーター（`data-slot`）。
 ## 環境の注意
 
 - macOS では、`npm ci` のたびに fsevents の install script がブロックされた警告が出る。動作には影響しないため、`allowScripts` には追加していない
-- Apple Silicon の Mac で、PDF 生成の Lambda イメージ（Puppeteer）がローカルでビルドできるかは未確認（本番用のイメージは CI の amd64 でビルドしている）
-  - `eclipse-temurin:25-jdk-alpine`・`25-jre-alpine` は、arm64 で動くことを確認済み
+- `eclipse-temurin:25-jdk-alpine`・`25-jre-alpine` は、arm64 で動くことを確認済み

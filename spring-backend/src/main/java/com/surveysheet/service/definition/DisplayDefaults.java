@@ -11,10 +11,10 @@ import tools.jackson.databind.node.ObjectNode;
 final class DisplayDefaults {
 
   static final String APP_NAME = "アンケート";
+  static final String FILE_NAME = "{name}_アンケート_{date}";
   static final String SCALE_NAME = "評価";
   static final List<String> SCALE_LEVELS = List.of("低い", "やや低い", "ふつう", "やや高い", "高い");
   static final String RESULT_HEADING = "{name}のアンケート";
-  static final String CSV_FILE_NAME = "{name}_アンケート_{date}";
   static final String CSV_ITEM_HEADING = "評価項目";
 
   static final String TOP_HEADING_MULTIPLE = "該当するカテゴリを選択してください(複数選択可)";
@@ -29,11 +29,12 @@ final class DisplayDefaults {
   static Display apply(JsonNode display, int selectableGroups) {
     ObjectNode merged = MAPPER.valueToTree(Map.of(
         "appName", APP_NAME,
+        "fileName", FILE_NAME,
         "scale", Map.of("name", SCALE_NAME, "levels", SCALE_LEVELS),
         "groupIcons", Map.of(),
         "top", Map.of(),
         "result", Map.of("heading", RESULT_HEADING),
-        "csv", Map.of("fileName", CSV_FILE_NAME, "itemHeading", CSV_ITEM_HEADING)));
+        "csv", Map.of("itemHeading", CSV_ITEM_HEADING)));
     ObjectNode written = (ObjectNode) display.deepCopy();
     written.remove("$schema");
     mergeInto(merged, written);

@@ -24,6 +24,7 @@ public class GlobalExceptionHandler {
   private static final URI IDEMPOTENCY_KEY_CONFLICT = URI.create("/problems/idempotency-key-conflict");
   private static final URI SHEET_EXPIRED = URI.create("/problems/sheet-expired");
   private static final URI SHEET_NOT_FOUND = URI.create("/problems/sheet-not-found");
+  private static final URI PDF_NOT_READY = URI.create("/problems/pdf-not-ready");
   private static final URI RATE_LIMITED = URI.create("/problems/rate-limited");
 
   @ExceptionHandler(VersionMismatchException.class)
@@ -46,6 +47,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(SheetNotFoundException.class)
   public ResponseEntity<ProblemDetail> handleNotFound(SheetNotFoundException e) {
     return problem(HttpStatus.NOT_FOUND, SHEET_NOT_FOUND, e.getMessage());
+  }
+
+  @ExceptionHandler(PdfNotReadyException.class)
+  public ResponseEntity<ProblemDetail> handlePdfNotReady(PdfNotReadyException e) {
+    return problem(HttpStatus.NOT_FOUND, PDF_NOT_READY, e.getMessage());
   }
 
   @ExceptionHandler(TooManyRequestsException.class)

@@ -43,6 +43,7 @@ import com.surveysheet.service.sheet.SheetCsv;
 @SpringBootTest(properties = {
     "survey.dir=../surveys/skill-sheet",
     "app.public-url=http://localhost:5173",
+    "app.gotenberg-url=http://gotenberg:3000",
     "sheet.rate-limit.max-sheets=1" })
 @Import(TestcontainersConfiguration.class)
 class SheetServiceIntegrationTest {
@@ -201,7 +202,7 @@ class SheetServiceIntegrationTest {
 
     SheetCsv csv = service.csv(sheet.getId());
 
-    assertThat(csv.fileName()).isEqualTo(definition.display().csv().fileName()
+    assertThat(csv.fileName()).isEqualTo(definition.display().fileName()
         .replace("{name}", "山田").replace("{date}", LocalDate.now().toString()) + ".csv");
     assertThat(csv.content()).contains("\"" + definition.display().scale().name() + "の説明\"");
     assertThat(csv.content()).endsWith(

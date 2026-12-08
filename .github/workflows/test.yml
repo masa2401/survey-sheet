@@ -16,8 +16,6 @@ on:
         options:
           - none
           - backend
-          - lambda
-          - all
 
 permissions:
   contents: read
@@ -35,7 +33,6 @@ jobs:
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
-      lambda: ${{ steps.filter.outputs.lambda }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -51,8 +48,6 @@ jobs:
               - 'spring-backend/**'
               - 'schema/**'
               - 'surveys/**'
-            lambda:
-              - 'aws-lambda/**'
 
   frontend-test:
     needs: changes
@@ -226,106 +221,6 @@ jobs:
         run: mvn test
         working-directory: ./spring-backend
 
-  lambda-build-check:
-    needs: changes
-    if: needs.changes.outputs.lambda == 'true' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    env:
-      PUPPETEER_CACHE_DIR: ${{ github.workspace }}/aws-lambda/.cache/puppeteer
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: 'npm'
-          cache-dependency-path: './aws-lambda/package-lock.json'
-
-      - name: Pin npm to v12
-        run: |
-          npm i -g npm@12
-          npm --version
-
-      # Chrome for Testing を毎回取得させたいのでキャッシュは意図的に持たない。
-      - name: Install dependencies
-        run: npm ci
-        working-directory: ./aws-lambda
-
-      # 目的は frontend-test の同名ステップと同じ
-      - name: Check install script approvals
-        run: |
-          pending_json="$RUNNER_TEMP/is-pending.json"
-          pending_err="$RUNNER_TEMP/is-pending.err"
-          stale_json="$RUNNER_TEMP/is-stale.json"
-          stale_err="$RUNNER_TEMP/is-stale.err"
-
-          ls_code=0
-          npm install-scripts ls --json > "$pending_json" 2> "$pending_err" || ls_code=$?
-          prune_code=0
-          npm install-scripts prune --dry-run --json > "$stale_json" 2> "$stale_err" || prune_code=$?
-
-          echo "--- npm install-scripts ls --json (exit=$ls_code) ---"
-          cat "$pending_err" "$pending_json"
-          echo "--- npm install-scripts prune --dry-run --json (exit=$prune_code) ---"
-          cat "$stale_err" "$stale_json"
-
-          counts=$(node -e '
-            const fs = require("fs");
-            const load = (p) => {
-              const raw = fs.readFileSync(p, "utf8").trim();
-              return raw === "" ? null : JSON.parse(raw);
-            };
-            let pending, stale;
-            try {
-              pending = load(process.argv[1]);
-              stale = load(process.argv[2]);
-            } catch (e) {
-              console.error("JSON として解釈できませんでした: " + e.message);
-              process.exit(2);
-            }
-            const pendingList = (pending && pending.allowScripts) || [];
-            const removedList = (stale && stale.allowScripts && stale.allowScripts.removed) || [];
-            if (!Array.isArray(pendingList) || !Array.isArray(removedList)) {
-              console.error("想定外の JSON 構造です。");
-              process.exit(2);
-            }
-            console.log(pendingList.length + " " + removedList.length);
-          ' "$pending_json" "$stale_json") || {
-            echo "::error::npm install-scripts の出力を解釈できませんでした。上のログを確認してください。"
-            exit 1
-          }
-
-          pending_count=${counts% *}
-          removed_count=${counts#* }
-
-          if [ "$pending_count" -ne 0 ] || [ "$removed_count" -ne 0 ]; then
-            echo "::error::allowScripts の見直しが必要です（未承認 ${pending_count} 件 / 陳腐化 ${removed_count} 件）。npm install-scripts approve --no-allow-scripts-pin <pkg> などで解消してください。"
-            exit 1
-          fi
-
-          if [ -s "$pending_err" ] || [ -s "$stale_err" ]; then
-            echo "::error::npm が警告を出力しました。allowScripts のキー記法を確認してください。"
-            exit 1
-          fi
-
-          echo "allowScripts は現在の依存ツリーと一致しています。"
-        working-directory: ./aws-lambda
-
-      # Dockerfile の COPY --from=deps /build/.cache/puppeteer が成立する条件をここで先取りする。
-      - name: Verify Chrome for Testing was downloaded
-        run: |
-          if [ ! -d "$PUPPETEER_CACHE_DIR" ] || [ -z "$(ls -A "$PUPPETEER_CACHE_DIR")" ]; then
-            echo "::error::Chrome for Testing が未取得です。puppeteer の postinstall がスキップされた可能性があります。"
-            exit 1
-          fi
-          du -sh "$PUPPETEER_CACHE_DIR"
-
-      - name: Build (tsc)
-        run: npm run build
-        working-directory: ./aws-lambda
-
   # deploy.yml は workflow_run で別のワークフローとして起動するため、ジョブの outputs を受け取れない。
   # 変更検出の結果をファイルに書き出し、アーティファクトとして渡す
   deploy-flags:
@@ -338,7 +233,6 @@ jobs:
         run: |
           mkdir -p flags
           echo "${{ needs.changes.outputs.backend }}" > flags/backend-changed.txt
-          echo "${{ needs.changes.outputs.lambda }}" > flags/lambda-changed.txt
 
       - name: Save flags to files (manual)
         if: github.event_name == 'workflow_dispatch'
@@ -346,15 +240,11 @@ jobs:
           TARGET: ${{ inputs.deploy_target }}
         run: |
           backend=false
-          lambda=false
           case "$TARGET" in
             backend) backend=true ;;
-            lambda) lambda=true ;;
-            all) backend=true; lambda=true ;;
           esac
           mkdir -p flags
           echo "$backend" > flags/backend-changed.txt
-          echo "$lambda" > flags/lambda-changed.txt
 
       - name: Upload flags as artifact
         uses: actions/upload-artifact@v7
@@ -363,7 +253,7 @@ jobs:
           path: flags/
 
   ci-result:
-    needs: [changes, frontend-test, e2e-test, backend-test, lambda-build-check]
+    needs: [changes, frontend-test, e2e-test, backend-test]
     if: always()
     runs-on: ubuntu-latest
     steps:
