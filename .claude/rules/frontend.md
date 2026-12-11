@@ -14,6 +14,7 @@ paths:
 
 ## コンポーネント
 
+- `views/` には、ルートテーブル（`router/index.ts`）に載せる行き先だけを置く。それ以外の部品は `components/` に置く
 - `src/components/ui/**` は shadcn-vue の生成物なので編集しない
   - `outline` variant の `dark:bg-input/30` も既定のまま使う
 - 独自の見た目の切り替えは、`data-feedback` などの別の属性と、Tailwind のデータ属性バリアントで行う（shadcn の `data-variant` と衝突させない）
