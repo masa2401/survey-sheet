@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 
 import { useMergedSurvey } from './useMergedSurvey'
 
@@ -33,7 +33,7 @@ describe('useMergedSurvey', () => {
   })
 
   it('setCategoryChecked でカテゴリの isChecked が反映される', () => {
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const { mergedCategories } = useMergedSurvey()
 
     store.setCategoryChecked(2, true)
@@ -42,7 +42,7 @@ describe('useMergedSurvey', () => {
   })
 
   it('setAnswerSelection で回答の isChecked が反映される', () => {
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const { mergedCategories } = useMergedSurvey()
 
     store.setAnswerSelection(1, 1, 1, { isChecked: true })
@@ -51,7 +51,7 @@ describe('useMergedSurvey', () => {
   })
 
   it('setAnswerSelection で回答の value が反映される', () => {
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const { mergedCategories } = useMergedSurvey()
 
     store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 4 })
@@ -76,7 +76,7 @@ describe('useMergedSurvey', () => {
   })
 
   it('引数で渡した回答を、ストアの代わりにマスターデータと結合する', () => {
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const { mergedCategories } = useMergedSurvey(() => [
       {
         categoryId: 2,

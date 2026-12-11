@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import { ROUTES } from '@/utils/constants'
 
 import SurveyPage from './SurveyPage.vue'
@@ -191,7 +191,7 @@ describe('SurveyPage', () => {
   it('エラー修正後は送信ボタンが再び有効になる', async () => {
     const user = userEvent.setup()
     renderPage({ selections: makeSelections({ isChecked: true }) })
-    const store = useSurveyStore()
+    const store = useAnswerStore()
 
     await user.click(submitButton())
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true')
@@ -205,7 +205,7 @@ describe('SurveyPage', () => {
   it('回答無しエラー表示後にチェックを入れると、回答無しエラーが消えて新たなエラーも出ない', async () => {
     const user = userEvent.setup()
     renderPage()
-    const store = useSurveyStore()
+    const store = useAnswerStore()
 
     await user.click(submitButton())
     expect(
@@ -227,7 +227,7 @@ describe('SurveyPage', () => {
   it('送信後に新しくチェックを入れてもエラーの件数は増えない', async () => {
     const user = userEvent.setup()
     renderPage({ selections: makeSelections({ isChecked: true }) })
-    const store = useSurveyStore()
+    const store = useAnswerStore()
 
     await user.click(submitButton())
     expect(await screen.findByText('（1件）')).toBeInTheDocument()
@@ -257,7 +257,7 @@ describe('SurveyPage', () => {
   it('QuestionSection から update:answer が発火すると setAnswerSelection が呼ばれる', async () => {
     const user = userEvent.setup()
     renderPage()
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const spy = vi.spyOn(store, 'setAnswerSelection')
 
     await user.click(screen.getByRole('button', { name: '質問1に回答する' }))

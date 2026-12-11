@@ -3,15 +3,15 @@ import { describe, expect, it } from 'vitest'
 
 import type { ValidationErrorItem } from '@/types'
 
-import ValidationError from './ValidationError.vue'
+import ValidationAlert from './ValidationAlert.vue'
 
 const renderValidationError = (errors: ValidationErrorItem[]) =>
-  render(ValidationError, {
+  render(ValidationAlert, {
     props: { errors },
     global: { stubs: { 'font-awesome-icon': true } },
   })
 
-describe('ValidationError', () => {
+describe('ValidationAlert', () => {
   it('errors が空のとき何も表示されない', () => {
     renderValidationError([])
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

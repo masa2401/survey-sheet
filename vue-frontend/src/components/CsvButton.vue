@@ -4,12 +4,12 @@ import { computed, ref } from 'vue'
 import { useTimeoutFn } from '@vueuse/core'
 
 import { useSuccessFeedback } from '@/composables/useSuccessFeedback'
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import { downloadCsv } from '@/utils/csvUtils'
 
-import MenuItemButton from './MenuItemButton.vue'
+import ShareMenuItem from './ShareMenuItem.vue'
 
-const store = useSurveyStore()
+const store = useAnswerStore()
 
 const emit = defineEmits<{ done: [] }>()
 const { success: downloadSuccess, trigger } = useSuccessFeedback(() => emit('done'))
@@ -53,7 +53,7 @@ const feedback = computed<'success' | 'error' | undefined>(() => {
 </script>
 
 <template>
-  <MenuItemButton
+  <ShareMenuItem
     :icon="icon"
     :text="text"
     :feedback="feedback"

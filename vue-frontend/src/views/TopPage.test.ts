@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { useSurveyStore } from '@/stores/useSurveyStore.ts'
+import { useAnswerStore } from '@/stores/useAnswerStore.ts'
 import { ROUTES } from '@/utils/constants.ts'
 
 import TopPage from './TopPage.vue'
@@ -85,7 +85,7 @@ describe('TopPage', () => {
   it('エンジニアカードをチェックすると store の selections が更新される', async () => {
     const user = userEvent.setup()
     renderTopPage()
-    const store = useSurveyStore()
+    const store = useAnswerStore()
 
     await user.click(engineerCheckbox())
 

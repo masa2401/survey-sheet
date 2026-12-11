@@ -3,11 +3,11 @@ import { Check, Lightbulb, MousePointer } from '@lucide/vue'
 
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import { resolveCategoryIcon } from '@/components/icons/categoryIcons'
-import { useAppNavigation } from '@/composables/useAppNavigation'
+import { useNavigation } from '@/composables/useNavigation'
 import { CATEGORY_MASTERS } from '@/data/questions'
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 
-const store = useSurveyStore()
+const store = useAnswerStore()
 
 /** トップで選ぶ職種カテゴリ。常に回答する共通カテゴリ（isCheckedByDefault）は除く */
 const selectableCategories = CATEGORY_MASTERS.filter((c) => !c.isCheckedByDefault)
@@ -19,7 +19,7 @@ const toggleCategory = (categoryId: number, event: Event): void => {
   store.setCategoryChecked(categoryId, (event.target as HTMLInputElement).checked)
 }
 
-const { goToSurvey } = useAppNavigation()
+const { goToSurvey } = useNavigation()
 </script>
 
 <template>

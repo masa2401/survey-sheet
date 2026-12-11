@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import type { CategorySelection, SurveyState } from '@/types/state'
 import * as apiUtils from '@/utils/api'
 import { ROUTES } from '@/utils/constants'
@@ -94,7 +94,7 @@ describe('ResultPage', () => {
         ],
         stubs: {
           'font-awesome-icon': true,
-          ShareButton: { template: '<div data-testid="share-button" />' },
+          ShareMenu: { template: '<div data-testid="share-button" />' },
           AnimatedIconButton: {
             props: ['icon', 'label', 'animationType', 'variant'],
             emits: ['click'],
@@ -195,14 +195,14 @@ describe('ResultPage', () => {
     expect(container.querySelector('[data-slot="skill-card"]')).not.toHaveTextContent('★')
   })
 
-  it('通常ビューでは ShareButton が表示される', async () => {
+  it('通常ビューでは ShareMenu が表示される', async () => {
     renderPage()
     await waitForReady()
 
     expect(screen.getByTestId('share-button')).toBeInTheDocument()
   })
 
-  it('共有ビューでは ShareButton が表示されない', async () => {
+  it('共有ビューでは ShareMenu が表示されない', async () => {
     await openSharedByData()
     renderPage()
     await waitForReady()
@@ -279,7 +279,7 @@ describe('ResultPage', () => {
     const user = userEvent.setup()
     renderPage()
     await waitForReady()
-    const store = useSurveyStore()
+    const store = useAnswerStore()
 
     await user.click(screen.getByRole('button', { name: '自分のスキルシートを作成' }))
 
@@ -294,7 +294,7 @@ describe('ResultPage', () => {
     vi.spyOn(apiUtils, 'isBackendEnabled').mockReturnValue(true)
     vi.spyOn(apiUtils, 'fetchSheet').mockResolvedValue({ status: 'success', data: urlSurveyState })
     renderPage()
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const before = JSON.stringify(store.selections)
 
     expect(
@@ -307,7 +307,7 @@ describe('ResultPage', () => {
   it('共有リンク（クエリ方式）を開いても store（閲覧者自身のデータ）は書き換わらない', async () => {
     await openSharedByData()
     renderPage()
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const before = JSON.stringify(store.selections)
 
     expect(
@@ -324,7 +324,7 @@ describe('ResultPage', () => {
     const user = userEvent.setup()
     renderPage({}, NAME_COMMIT_STUB)
     await waitForReady()
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     const saveSpy = vi.spyOn(store, 'getSavedIdOrSave')
 
     await user.click(screen.getByRole('button', { name: '名前を確定する' }))

@@ -14,7 +14,7 @@ type IncompleteAnswer = {
 const isSameAnswer = (a: IncompleteAnswer, b: IncompleteAnswer): boolean =>
   a.categoryId === b.categoryId && a.questionId === b.questionId && a.answerId === b.answerId
 
-export const useSurveyValidation = (mergedCategories: ComputedRef<MergedCategory[]>) => {
+export const useValidation = (mergedCategories: ComputedRef<MergedCategory[]>) => {
   const hasAttemptedSubmit = ref<boolean>(false)
 
   /** 直近の送信時に未完成として指摘した回答。エラー表示の対象をここに固定する */

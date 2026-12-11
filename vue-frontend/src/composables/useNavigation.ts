@@ -2,7 +2,7 @@ import { useRouter } from 'vue-router'
 
 import { ROUTES } from '@/utils/constants'
 
-export function useAppNavigation() {
+export function useNavigation() {
   const router = useRouter()
 
   const goToTop = () => router.push(ROUTES.TOP)

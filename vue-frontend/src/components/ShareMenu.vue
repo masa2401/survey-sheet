@@ -10,20 +10,20 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { GUEST_HINT_MESSAGE, useGuestGate } from '@/composables/useGuestGate'
+import { GUEST_HINT_MESSAGE, useNameGate } from '@/composables/useNameGate'
 import { type PdfGenerationState, usePdfStatus } from '@/composables/usePdfStatus'
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import { isBackendEnabled } from '@/utils/api'
 
 import CsvButton from './CsvButton.vue'
-import MenuItemButton from './MenuItemButton.vue'
+import ShareMenuItem from './ShareMenuItem.vue'
 import PdfButton from './PdfButton.vue'
 import ShareUrlButton from './ShareUrlButton.vue'
 
-const store = useSurveyStore()
+const store = useAnswerStore()
 const isMenuOpen = ref<boolean>(false)
 
-const { isGuest, guard, goToNameInput } = useGuestGate()
+const { isGuest, guard, goToNameInput } = useNameGate()
 
 const { savedSheetId } = storeToRefs(store)
 const {
@@ -133,7 +133,7 @@ const handlePdfDownload = (): void => {
       :side-offset="8"
       class="min-w-50 print:hidden"
     >
-      <MenuItemButton
+      <ShareMenuItem
         icon="fa-solid fa-print"
         text="印刷する"
         @click="handlePrint"

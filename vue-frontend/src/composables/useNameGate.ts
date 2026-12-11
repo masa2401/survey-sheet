@@ -1,6 +1,6 @@
 import { type ComputedRef, computed } from 'vue'
 
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import { getScrollBehavior } from '@/utils/motion'
 
 export const GUEST_HINT_MESSAGE = 'お名前を入力すると、印刷・共有機能が利用できます'
@@ -13,8 +13,8 @@ export interface UseGuestGateReturn {
   goToNameInput: () => void
 }
 
-export const useGuestGate = (): UseGuestGateReturn => {
-  const store = useSurveyStore()
+export const useNameGate = (): UseGuestGateReturn => {
+  const store = useAnswerStore()
   const isGuest = computed<boolean>(() => !store.userName.trim())
 
   const goToNameInput = (): void => {

@@ -7,10 +7,10 @@ import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PdfGenerationState } from '@/composables/usePdfStatus'
-import { useSurveyStore } from '@/stores/useSurveyStore.ts'
+import { useAnswerStore } from '@/stores/useAnswerStore.ts'
 import * as apiUtils from '@/utils/api'
 
-import ShareButton from './ShareButton.vue'
+import ShareMenu from './ShareMenu.vue'
 
 const mockRequestPdf = vi.fn()
 const mockRetryPdf = vi.fn()
@@ -28,7 +28,7 @@ vi.mock('@/composables/usePdfStatus', () => ({
 }))
 
 /**
- * このテストが見るのは `ShareButton` 自身の状態遷移と配線だけ。
+ * このテストが見るのは `ShareMenu` 自身の状態遷移と配線だけ。
  * Reka UI が実際に開くか、Portal されるか、`as-child` の入れ子が成立するか、
  * ツールチップがホバーで出るかは見た目・実挙動なので e2e（`e2e/share.spec.ts`）の担当。
  *
@@ -89,7 +89,7 @@ const PDF_BUTTON_STUB = defineComponent({
 })
 
 const renderShareButton = (initialState: Record<string, unknown> = {}) =>
-  render(ShareButton, {
+  render(ShareMenu, {
     global: {
       plugins: [
         createTestingPinia({
@@ -106,7 +106,7 @@ const renderShareButton = (initialState: Record<string, unknown> = {}) =>
         Tooltip: PASS_THROUGH_STUB,
         TooltipTrigger: PASS_THROUGH_STUB,
         TooltipContent: PASS_THROUGH_STUB,
-        MenuItemButton: MENU_ITEM_STUB,
+        ShareMenuItem: MENU_ITEM_STUB,
         CsvButton: doneButtonStub('CSVボタン'),
         ShareUrlButton: doneButtonStub('共有URLボタン'),
         PdfButton: PDF_BUTTON_STUB,
@@ -120,7 +120,7 @@ const menu = () => screen.queryByRole('menu')
 
 const pdfButton = () => screen.getByRole('button', { name: 'PDFボタン' })
 
-describe('ShareButton', () => {
+describe('ShareMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.spyOn(apiUtils, 'isBackendEnabled').mockReturnValue(false)
@@ -194,7 +194,7 @@ describe('ShareButton', () => {
     it('メニューを開くと getSavedIdOrSave が呼ばれる', async () => {
       const user = userEvent.setup()
       renderShareButton()
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       await user.click(shareTrigger())
 
@@ -204,7 +204,7 @@ describe('ShareButton', () => {
     it('既に savedSheetId がある場合でも getSavedIdOrSave は呼ばれる', async () => {
       const user = userEvent.setup()
       renderShareButton({ savedSheetId: 'already-saved-id' })
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       await user.click(shareTrigger())
 
@@ -220,7 +220,7 @@ describe('ShareButton', () => {
     it('メニューを開いて保存が済むと PDF の状態確認を開始する', async () => {
       const user = userEvent.setup()
       renderShareButton()
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       vi.mocked(store.getSavedIdOrSave).mockResolvedValue('new-id')
 
       await user.click(shareTrigger())
@@ -231,7 +231,7 @@ describe('ShareButton', () => {
     it('保存に失敗するとメニューは開いたまま PDF 項目が再試行できる状態になり、状態確認は開始しない', async () => {
       const user = userEvent.setup()
       renderShareButton()
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       vi.mocked(store.getSavedIdOrSave).mockRejectedValue(new Error('保存に失敗しました'))
 
       await user.click(shareTrigger())
@@ -246,7 +246,7 @@ describe('ShareButton', () => {
     it('保存に失敗した後の再試行では、保存からやり直して状態確認を開始する', async () => {
       const user = userEvent.setup()
       renderShareButton()
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       vi.mocked(store.getSavedIdOrSave)
         .mockRejectedValueOnce(new Error('保存に失敗しました'))
         .mockResolvedValueOnce('new-id')
@@ -264,7 +264,7 @@ describe('ShareButton', () => {
     it('生成に失敗した場合の再試行は、保存し直さずに regenerate（retry）を呼ぶ', async () => {
       const user = userEvent.setup()
       renderShareButton()
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       vi.mocked(store.getSavedIdOrSave).mockResolvedValue('saved-id')
       await user.click(shareTrigger())
       await waitFor(() => expect(mockRequestPdf).toHaveBeenCalledOnce())
@@ -281,7 +281,7 @@ describe('ShareButton', () => {
       mockPdfState.value = 'error'
       mockPdfProgress.value = 100
       renderShareButton()
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       let resolveSave!: (id: string) => void
       vi.mocked(store.getSavedIdOrSave).mockReturnValue(
         new Promise((resolve) => {

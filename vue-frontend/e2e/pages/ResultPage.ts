@@ -43,7 +43,7 @@ export class ResultPage {
    * UI操作（Top→Survey→Resultのクリック）を経由せず、
    * ストアの状態を直接 localStorage に書き込んでからResultPageへ遷移する。
    * data=/id= と異なり通常ビュー（isSharedView: false）になるため、
-   * ShareButton等の編集用UIが必要なテストではこちらを使う。
+   * ShareMenu等の編集用UIが必要なテストではこちらを使う。
    */
   async seedAndGoto(state: { userName: string; selections: CategorySelection[] }): Promise<void> {
     const persisted = {
@@ -80,7 +80,7 @@ export class ResultPage {
   /**
    * ゲスト（名前未入力）状態の共有ボタンをクリックする。
    *
-   * `AppButton` は `inactive` prop で `aria-disabled="true"` を付ける。
+   * `BaseButton` は `inactive` prop で `aria-disabled="true"` を付ける。
    * Playwright 1.60 の `getAriaDisabled()` はこれを無効と判定し、
    * `click()` のアクショナビリティ検査が `enabled` を待ち続けてタイムアウトする。
    * アプリ側は意図的にクリックを受けて名前入力欄へ誘導するため、force で検査を外す。

@@ -3,7 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import { SquarePen } from '@lucide/vue'
 
-import AppButton from '@/components/AppButton.vue'
+import BaseButton from '@/components/BaseButton.vue'
 import { useNameCommit } from '@/composables/useNameCommit'
 
 interface Props {
@@ -154,7 +154,7 @@ watch(showEditButton, (visible) => {
         class="col-start-1 row-start-2 flex w-0 justify-center justify-self-center pt-2 print:hidden"
       >
         <div class="flex flex-col gap-1">
-          <AppButton
+          <BaseButton
             data-slot="edit-name-button"
             variant="outline"
             size="sm"
@@ -162,7 +162,7 @@ watch(showEditButton, (visible) => {
           >
             <SquarePen aria-hidden="true" />
             名前を編集する
-          </AppButton>
+          </BaseButton>
           <div
             class="h-1 w-full overflow-hidden rounded-full bg-primary/20"
             aria-hidden="true"

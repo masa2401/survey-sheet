@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { MergedCategory, StarLevel } from '@/types'
 
-import { useSurveyValidation } from './useSurveyValidation'
+import { useValidation } from './useValidation'
 
 const makeCategory = (overrides?: Partial<MergedCategory>): MergedCategory => ({
   id: 1,
@@ -35,26 +35,26 @@ const makeSingleQuestion = (answers: AnswerFixture[]): MergedCategory =>
 describe('userSurveyValidation', () => {
   it('初期状態ではエラーがない', () => {
     const categories = ref([makeCategory()])
-    const { validationErrors } = useSurveyValidation(computed(() => categories.value))
+    const { validationErrors } = useValidation(computed(() => categories.value))
     expect(validationErrors.value).toHaveLength(0)
   })
 
   it('初期状態では hasAttemptedSubmit が false', () => {
     const categories = ref([makeCategory()])
-    const { hasAttemptedSubmit } = useSurveyValidation(computed(() => categories.value))
+    const { hasAttemptedSubmit } = useValidation(computed(() => categories.value))
     expect(hasAttemptedSubmit.value).toBe(false)
   })
 
   it('validate を呼ぶと hasAttemptedSubmit が true になる', () => {
     const categories = ref([makeCategory()])
-    const { validate, hasAttemptedSubmit } = useSurveyValidation(computed(() => categories.value))
+    const { validate, hasAttemptedSubmit } = useValidation(computed(() => categories.value))
     validate()
     expect(hasAttemptedSubmit.value).toBe(true)
   })
 
   it('チェックなしの回答はエラーにならない', () => {
     const categories = ref([makeCategory()])
-    const { validate, validationErrors } = useSurveyValidation(computed(() => categories.value))
+    const { validate, validationErrors } = useValidation(computed(() => categories.value))
 
     validate()
     expect(validationErrors.value).toHaveLength(0)
@@ -73,7 +73,7 @@ describe('userSurveyValidation', () => {
         ],
       }),
     ])
-    const { validate, validationErrors } = useSurveyValidation(computed(() => categories.value))
+    const { validate, validationErrors } = useValidation(computed(() => categories.value))
 
     validate()
     expect(validationErrors.value).toHaveLength(1)
@@ -94,7 +94,7 @@ describe('userSurveyValidation', () => {
         ],
       }),
     ])
-    const { validate, validationErrors } = useSurveyValidation(computed(() => categories.value))
+    const { validate, validationErrors } = useValidation(computed(() => categories.value))
 
     validate()
     expect(validationErrors.value).toHaveLength(0)
@@ -113,7 +113,7 @@ describe('userSurveyValidation', () => {
         ],
       }),
     ])
-    const { validate, validationErrors } = useSurveyValidation(computed(() => categories.value))
+    const { validate, validationErrors } = useValidation(computed(() => categories.value))
 
     validate()
     expect(validationErrors.value).toHaveLength(1)
@@ -147,7 +147,7 @@ describe('userSurveyValidation', () => {
         ],
       }),
     ])
-    const { validate, isSubmitDisabled } = useSurveyValidation(computed(() => categories.value))
+    const { validate, isSubmitDisabled } = useValidation(computed(() => categories.value))
 
     expect(isSubmitDisabled.value).toBe(false)
     validate()
@@ -163,7 +163,7 @@ describe('userSurveyValidation', () => {
         { id: 2, label: '回答B', isChecked: false, value: undefined },
       ]),
     ])
-    const { validate, validationErrors } = useSurveyValidation(computed(() => categories.value))
+    const { validate, validationErrors } = useValidation(computed(() => categories.value))
 
     validate()
     expect(validationErrors.value).toHaveLength(1)
@@ -182,9 +182,7 @@ describe('userSurveyValidation', () => {
     const categories = ref([
       makeSingleQuestion([{ id: 1, label: '回答A', isChecked: false, value: undefined }]),
     ])
-    const { validationErrors, isSubmitDisabled } = useSurveyValidation(
-      computed(() => categories.value),
-    )
+    const { validationErrors, isSubmitDisabled } = useValidation(computed(() => categories.value))
 
     categories.value = [
       makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
@@ -199,7 +197,7 @@ describe('userSurveyValidation', () => {
     const categories = ref([
       makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
     ])
-    const { validate, validationErrors } = useSurveyValidation(computed(() => categories.value))
+    const { validate, validationErrors } = useValidation(computed(() => categories.value))
 
     validate()
     expect(validationErrors.value).toHaveLength(1)
@@ -223,7 +221,7 @@ describe('userSurveyValidation', () => {
     const categories = ref([
       makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
     ])
-    const { flaggedAnswerIdsOf } = useSurveyValidation(computed(() => categories.value))
+    const { flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
 
     expect(flaggedAnswerIdsOf(1, 1)).toEqual([])
   })
@@ -236,7 +234,7 @@ describe('userSurveyValidation', () => {
         { id: 3, label: '回答C', isChecked: false, value: undefined },
       ]),
     ])
-    const { validate, flaggedAnswerIdsOf } = useSurveyValidation(computed(() => categories.value))
+    const { validate, flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
 
     validate()
     expect(flaggedAnswerIdsOf(1, 1)).toEqual([1])
@@ -261,7 +259,7 @@ describe('userSurveyValidation', () => {
         ],
       }),
     ])
-    const { validate, flaggedAnswerIdsOf } = useSurveyValidation(computed(() => categories.value))
+    const { validate, flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
 
     validate()
     expect(flaggedAnswerIdsOf(1, 1)).toEqual([1])
@@ -273,7 +271,7 @@ describe('userSurveyValidation', () => {
     const categories = ref([
       makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
     ])
-    const { validate, flaggedAnswerIdsOf } = useSurveyValidation(computed(() => categories.value))
+    const { validate, flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
 
     validate()
     categories.value = [makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: 3 }])]

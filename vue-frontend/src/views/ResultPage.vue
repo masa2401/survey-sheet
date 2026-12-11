@@ -6,23 +6,23 @@ import { TriangleAlert } from '@lucide/vue'
 
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import EditableNameHeading from '@/components/EditableNameHeading.vue'
-import LevelLegend from '@/components/LevelLegend.vue'
+import ScaleGuide from '@/components/ScaleGuide.vue'
 import ResultSkeleton from '@/components/ResultSkeleton.vue'
-import ShareButton from '@/components/ShareButton.vue'
-import StatePanel from '@/components/StatePanel.vue'
+import ShareMenu from '@/components/ShareMenu.vue'
+import ErrorPanel from '@/components/ErrorPanel.vue'
 import { resolveCategoryIcon } from '@/components/icons/categoryIcons'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAppNavigation } from '@/composables/useAppNavigation'
+import { useNavigation } from '@/composables/useNavigation'
 import { useMergedSurvey } from '@/composables/useMergedSurvey'
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import type { SurveyState } from '@/types'
 import { fetchSheet, isBackendEnabled } from '@/utils/api'
 import { LEVEL_LABELS } from '@/utils/constants'
 import { getSurveyStateFromQuery, getIdFromQuery } from '@/utils/shareUtils'
 import { normalizeSurveyState } from '@/utils/surveyState'
 
-const store = useSurveyStore()
+const store = useAnswerStore()
 
 /**
  * 共有リンクで開いたシート。閲覧者自身の作成データ（ストア、localStorage に永続化される）とは分けて、
@@ -33,7 +33,7 @@ const { mergedCategories } = useMergedSurvey(
   () => sharedState.value?.selections ?? store.selections,
 )
 
-const { goToTop, goToSurvey: goBack } = useAppNavigation()
+const { goToTop, goToSurvey: goBack } = useNavigation()
 
 type ErrorReason = 'expired' | 'notfound' | 'error'
 
@@ -133,7 +133,7 @@ const errorMessage = computed(() => {
   判定の式（GotenbergPdfRenderer.java の WAIT_FOR_EXPRESSION）はこの2つだけを見るため、
   レイアウト都合でクラス名や構造を変えても壊れない。属性名の変更・削除を行う場合は
   判定の式も同時に変更すること。
-  StatePanel は単一ルートの子コンポーネントのため、`data-pdf-error` はルート要素へフォールスルーする。
+  ErrorPanel は単一ルートの子コンポーネントのため、`data-pdf-error` はルート要素へフォールスルーする。
 -->
 <template>
   <div
@@ -161,7 +161,7 @@ const errorMessage = computed(() => {
             @commit="handleNameCommitted"
           />
         </div>
-        <LevelLegend />
+        <ScaleGuide />
       </CardContent>
     </Card>
 
@@ -237,7 +237,7 @@ const errorMessage = computed(() => {
           @click="goBack"
         />
 
-        <ShareButton />
+        <ShareMenu />
 
         <AnimatedIconButton
           icon="fa-regular fa-house"
@@ -259,7 +259,7 @@ const errorMessage = computed(() => {
     </div>
   </div>
 
-  <StatePanel
+  <ErrorPanel
     v-else
     data-pdf-error
     :title="errorTitle"
@@ -279,5 +279,5 @@ const errorMessage = computed(() => {
         @click="goToTop"
       />
     </template>
-  </StatePanel>
+  </ErrorPanel>
 </template>

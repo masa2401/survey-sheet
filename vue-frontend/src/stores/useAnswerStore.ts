@@ -7,7 +7,7 @@ import { fetchSheet, saveSheet } from '@/utils/api'
 import { toSheetDto } from '@/utils/sheetMapper'
 import { buildInitialSelections, buildQuestionsForCategory } from '@/utils/surveyState'
 
-export const useSurveyStore = defineStore(
+export const useAnswerStore = defineStore(
   'survey',
   () => {
     // ─── State ─────────────────────────────────────────────────────

@@ -4,24 +4,24 @@ import { computed, nextTick } from 'vue'
 import { Check } from '@lucide/vue'
 
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
-import LevelLegend from '@/components/LevelLegend.vue'
+import ScaleGuide from '@/components/ScaleGuide.vue'
 import QuestionSection from '@/components/QuestionSection.vue'
-import ValidationError from '@/components/ValidationError.vue'
+import ValidationAlert from '@/components/ValidationAlert.vue'
 import { resolveCategoryIcon } from '@/components/icons/categoryIcons'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import { useAppNavigation } from '@/composables/useAppNavigation'
+import { useNavigation } from '@/composables/useNavigation'
 import { useMergedSurvey } from '@/composables/useMergedSurvey'
-import { useSurveyValidation } from '@/composables/useSurveyValidation'
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useValidation } from '@/composables/useValidation'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import type { StarLevel } from '@/types'
 import { getScrollBehavior } from '@/utils/motion'
 
-const store = useSurveyStore()
-const { goToResult } = useAppNavigation()
+const store = useAnswerStore()
+const { goToResult } = useNavigation()
 
 const { mergedCategories } = useMergedSurvey()
 const { validationErrors, validate, isSubmitDisabled, hasAttemptedSubmit, flaggedAnswerIdsOf } =
-  useSurveyValidation(mergedCategories)
+  useValidation(mergedCategories)
 
 const noAnswersError = computed(() => hasAttemptedSubmit.value && !store.hasAnswers)
 
@@ -70,7 +70,7 @@ const handleSubmit = async (): Promise<void> => {
           />
           以下の質問で該当する項目を選択後、習熟度を5段階で選択してください。
         </p>
-        <LevelLegend />
+        <ScaleGuide />
       </CardContent>
     </Card>
 
@@ -110,14 +110,14 @@ const handleSubmit = async (): Promise<void> => {
     </template>
 
     <!-- バリデーションエラー表示 -->
-    <ValidationError :errors="validationErrors">
+    <ValidationAlert :errors="validationErrors">
       <template #description>
         <p>チェックを入れた項目には、習熟度の選択が必須です。</p>
       </template>
-    </ValidationError>
+    </ValidationAlert>
 
     <!-- 回答0件エラー表示 -->
-    <ValidationError
+    <ValidationAlert
       :errors="[]"
       :show="noAnswersError"
       message-id="no-answers-message"
@@ -125,7 +125,7 @@ const handleSubmit = async (): Promise<void> => {
       <template #description>
         <p>1つ以上の項目に回答してから次へ進んでください</p>
       </template>
-    </ValidationError>
+    </ValidationAlert>
 
     <div class="mt-10 flex flex-col items-center gap-4">
       <p

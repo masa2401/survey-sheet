@@ -1,7 +1,8 @@
 import { type NavigationGuard, createRouter, createWebHashHistory } from 'vue-router'
 
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import { ROUTES } from '@/utils/constants'
+import { getDefinition } from '@/utils/definition'
 import { getIdFromQuery, getSurveyStateFromQuery } from '@/utils/shareUtils'
 import TopPage from '@/views/TopPage.vue'
 
@@ -41,12 +42,17 @@ const router = createRouter({
 
 // ─── ナビゲーションガードの設定 ──────────────────────────────────────────
 export const requiresAnswersGuard: NavigationGuard = (to, _from, next) => {
+  // 読み込みに失敗したときは、どの URL でも失敗の画面を出すので、URL を変えない
+  if (!getDefinition()) {
+    next()
+    return
+  }
   if (to.meta.requiresAnswers) {
     if (getIdFromQuery(to.query) || getSurveyStateFromQuery(to.query)) {
       next()
       return
     }
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     if (!store.hasAnswers) {
       next(ROUTES.TOP)
       return

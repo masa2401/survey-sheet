@@ -1,7 +1,7 @@
 import { type MaybeRefOrGetter, computed, toValue } from 'vue'
 
 import { CATEGORY_MASTER_BY_ID } from '@/data/questions'
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import type { CategorySelection, MergedCategory } from '@/types'
 
 /**
@@ -10,7 +10,7 @@ import type { CategorySelection, MergedCategory } from '@/types'
  * 共有リンクで開いたシートはストアに入れないため、`ResultPage` はここで共有データを渡す。
  */
 export const useMergedSurvey = (selections?: MaybeRefOrGetter<CategorySelection[]>) => {
-  const store = useSurveyStore()
+  const store = useAnswerStore()
   const source = selections ?? (() => store.selections)
 
   const mergedCategories = computed<MergedCategory[]>(() =>

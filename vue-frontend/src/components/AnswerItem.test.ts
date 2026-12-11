@@ -87,7 +87,7 @@ describe('AnswerItem.vue', () => {
     expect(screen.queryByText(WARNING_TEXT)).not.toBeInTheDocument()
   })
 
-  it('警告テキストは role="alert" を持たない（読み上げは ValidationError に委ねる）', () => {
+  it('警告テキストは role="alert" を持たない（読み上げは ValidationAlert に委ねる）', () => {
     renderAnswerItem({ isChecked: true, isFlagged: true })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

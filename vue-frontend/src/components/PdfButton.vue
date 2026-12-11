@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { Progress } from '@/components/ui/progress'
 import type { PdfGenerationState } from '@/composables/usePdfStatus'
 
-import MenuItemButton from './MenuItemButton.vue'
+import ShareMenuItem from './ShareMenuItem.vue'
 
 interface Props {
   state: PdfGenerationState
@@ -50,7 +50,7 @@ const handleClick = (): void => {
 </script>
 
 <template>
-  <MenuItemButton
+  <ShareMenuItem
     :icon="icon"
     :text="text"
     :feedback="feedback"
@@ -65,5 +65,5 @@ const handleClick = (): void => {
       class="h-1.5"
       aria-label="PDFの生成状況"
     />
-  </MenuItemButton>
+  </ShareMenuItem>
 </template>

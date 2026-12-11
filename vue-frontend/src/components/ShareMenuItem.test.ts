@@ -10,17 +10,17 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 
-import MenuItemButton from './MenuItemButton.vue'
+import ShareMenuItem from './ShareMenuItem.vue'
 
 const Host = defineComponent({
-  components: { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, MenuItemButton },
+  components: { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, ShareMenuItem },
   props: { itemProps: { type: Object, required: true } },
   emits: ['item-click'],
   template: `
     <DropdownMenu :open="true">
       <DropdownMenuTrigger>開く</DropdownMenuTrigger>
       <DropdownMenuContent>
-        <MenuItemButton v-bind="itemProps" @click="$emit('item-click')" />
+        <ShareMenuItem v-bind="itemProps" @click="$emit('item-click')" />
       </DropdownMenuContent>
     </DropdownMenu>
   `,
@@ -34,7 +34,7 @@ const renderMenuItem = (props = {}) =>
 
 const findMenuItem = () => screen.findByRole('menuitem')
 
-describe('MenuItemButton', () => {
+describe('ShareMenuItem', () => {
   it('text が表示される', async () => {
     renderMenuItem({ text: 'ラベル' })
     expect(await findMenuItem()).toHaveTextContent('ラベル')

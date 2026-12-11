@@ -1,0 +1,80 @@
+import type { Definition } from '@/types'
+
+/**
+ * テストで使う、定義の API の応答。表示設定はバックエンドの既定値を当てた形にしてある。
+ *
+ * 部品のテストでは `getDefinition` をモックし、`beforeEach` で毎回この値を入れ直す。
+ * `restoreMocks: true` でも `vi.mock` の `vi.fn` に差し替えた戻り値（null など）は次のテストに残るため。
+ *
+ * ```ts
+ * vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
+ * beforeEach(() => {
+ *   vi.mocked(getDefinition).mockReturnValue(testDefinition)
+ * })
+ * ```
+ */
+export const testDefinition: Definition = {
+  version: 'test-version',
+  survey: {
+    groups: [
+      {
+        id: 'common',
+        label: '共通',
+        selectable: false,
+        description: null,
+        questions: [
+          {
+            id: 1,
+            title: 'ツール',
+            prompt: '使ったことのあるツールを選んでください。',
+            items: [
+              { id: 1, label: 'ツールA' },
+              { id: 2, label: 'ツールB' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'first',
+        label: '選べるグループ1',
+        selectable: true,
+        description: '1つ目の選べるグループの説明',
+        questions: [
+          {
+            id: 1,
+            title: '言語',
+            prompt: '使ったことのある言語を選んでください。',
+            items: [
+              { id: 1, label: '言語A' },
+              { id: 2, label: '言語B' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'second',
+        label: '選べるグループ2',
+        selectable: true,
+        description: null,
+        questions: [
+          {
+            id: 1,
+            title: '制作',
+            prompt: '経験のある制作を選んでください。',
+            items: [{ id: 1, label: '制作A' }],
+          },
+        ],
+      },
+    ],
+  },
+  display: {
+    appName: 'テストのアンケート',
+    fileName: '{name}_アンケート_{date}',
+    scale: { name: '評価', levels: ['低い', 'やや低い', 'ふつう', 'やや高い', '高い'] },
+    groupIcons: {},
+    top: { banner: null, heading: '該当するカテゴリを選択してください(複数選択可)' },
+    result: { heading: '{name}のアンケート' },
+    csv: { itemHeading: '評価項目' },
+  },
+  limits: { userNameMaxLength: 20 },
+}

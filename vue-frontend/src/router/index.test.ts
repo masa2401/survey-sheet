@@ -3,15 +3,20 @@ import type { LocationQuery, RouteLocationNormalized } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
+import { testDefinition } from '@/testing/definition'
 import { ROUTES } from '@/utils/constants'
+import { getDefinition } from '@/utils/definition'
 import { encodeSurveyState } from '@/utils/shareUtils'
 
 import router, { requiresAnswersGuard } from './index'
 
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
+
 describe('router', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
   })
 
   it('/top, /survey, /result, 未定義パスへそれぞれ遷移できる', async () => {
@@ -21,7 +26,7 @@ describe('router', () => {
     await router.push(ROUTES.SURVEY)
     expect(router.currentRoute.value.name).toBe('survey')
 
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     store.setAnswerSelection(1, 1, 1, { isChecked: true })
     await router.push(ROUTES.RESULT)
     expect(router.currentRoute.value.name).toBe('result')
@@ -53,10 +58,21 @@ describe('router', () => {
 describe('requiresAnserGuard', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
   })
 
   const buildTo = (requiresAnswers: boolean, query: LocationQuery = {}): RouteLocationNormalized =>
     ({ meta: { requiresAnswers }, query }) as unknown as RouteLocationNormalized
+
+  it('定義の読み込みに失敗したときは、回答が無くても /result にそのまま遷移できる（URL を変えない）', () => {
+    vi.mocked(getDefinition).mockReturnValue(null)
+    useAnswerStore()
+    const next = vi.fn()
+
+    requiresAnswersGuard(buildTo(true), {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith()
+  })
 
   it('回答チェックの対象外のルート（/top・/survey など）では、そのまま遷移できる', () => {
     const next = vi.fn()
@@ -65,7 +81,7 @@ describe('requiresAnserGuard', () => {
   })
 
   it('回答が1件も無い状態で /result にアクセスしようとすると、/top へリダイレクトされる', () => {
-    useSurveyStore()
+    useAnswerStore()
     const next = vi.fn()
 
     requiresAnswersGuard(buildTo(true), {} as RouteLocationNormalized, next)
@@ -74,7 +90,7 @@ describe('requiresAnserGuard', () => {
   })
 
   it('回答が1件以上ある状態では、/result にそのまま遷移できる', () => {
-    const store = useSurveyStore()
+    const store = useAnswerStore()
     store.setAnswerSelection(1, 1, 1, { isChecked: true })
     const next = vi.fn()
 
@@ -84,7 +100,7 @@ describe('requiresAnserGuard', () => {
   })
 
   it('URLに共有リンクのID（id=）が含まれる場合は、回答の有無に関わらず /result に遷移できる', () => {
-    useSurveyStore()
+    useAnswerStore()
     const next = vi.fn()
 
     requiresAnswersGuard(buildTo(true, { id: 'shared-id' }), {} as RouteLocationNormalized, next)
@@ -93,7 +109,7 @@ describe('requiresAnserGuard', () => {
   })
 
   it('URLに共有データ（data=）が含まれる場合は、回答の有無に関わらず /result に遷移できる', () => {
-    useSurveyStore()
+    useAnswerStore()
     const data = encodeSurveyState({ userName: 'x', selections: [] })!
     const next = vi.fn()
 
@@ -103,7 +119,7 @@ describe('requiresAnserGuard', () => {
   })
 
   it('id= を含まない無関係な文字列（例: valid=）では共有リンクとして扱われず、回答が無ければ /top へリダイレクトされる', () => {
-    useSurveyStore()
+    useAnswerStore()
     const next = vi.fn()
 
     requiresAnswersGuard(buildTo(true, { valid: 'x' }), {} as RouteLocationNormalized, next)
@@ -112,7 +128,7 @@ describe('requiresAnserGuard', () => {
   })
 
   it('現在の URL ではなく遷移先のクエリで判定する（遷移元が共有リンクでも、遷移先に id= が無ければ対象外）', () => {
-    useSurveyStore()
+    useAnswerStore()
     window.location.hash = '/result?id=shared-id'
     const next = vi.fn()
 

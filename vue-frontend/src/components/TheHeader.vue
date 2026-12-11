@@ -4,11 +4,15 @@ import { useRoute } from 'vue-router'
 import { SquarePen } from '@lucide/vue'
 
 import ThemeToggle from '@/components/ThemeToggle.vue'
-import { useAppNavigation } from '@/composables/useAppNavigation'
+import { useNavigation } from '@/composables/useNavigation'
+import { useTexts } from '@/composables/useTexts'
 import { ROUTES } from '@/utils/constants'
+import { getDefinition } from '@/utils/definition'
 
 const route = useRoute()
-const { goToTop } = useAppNavigation()
+const { goToTop } = useNavigation()
+const t = useTexts()
+const appName = getDefinition()?.display.appName
 
 const handleTitleClick = () => {
   if (route.path !== ROUTES.TOP) {
@@ -29,17 +33,31 @@ const handleTitleClick = () => {
       />
       <h1 class="flex min-w-0">
         <button
+          v-if="appName"
           type="button"
           class="inline-flex items-center gap-2 rounded-md text-lg font-bold text-foreground transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:text-xl"
-          :aria-label="`スキルシート作成ページ（${route.path !== ROUTES.TOP ? 'トップページへ戻る' : 'TOPページ'}）`"
+          :aria-label="
+            route.path !== ROUTES.TOP ? t.header.backToTop(appName) : t.header.onTop(appName)
+          "
           @click="handleTitleClick"
         >
           <SquarePen
             class="size-5 shrink-0 sm:size-6"
             aria-hidden="true"
           />
-          <span class="truncate">スキルシート作成ページ</span>
+          <span class="truncate">{{ appName }}</span>
         </button>
+        <!-- 読み込みに失敗したときは、どこへ移っても失敗の画面のままなので、押せる形にしない -->
+        <span
+          v-else
+          class="inline-flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl"
+        >
+          <SquarePen
+            class="size-5 shrink-0 sm:size-6"
+            aria-hidden="true"
+          />
+          <span class="truncate">{{ t.header.appName }}</span>
+        </span>
       </h1>
       <ThemeToggle />
     </div>

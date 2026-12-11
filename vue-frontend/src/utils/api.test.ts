@@ -1,8 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { testDefinition } from '@/testing/definition'
 import type { SurveyState } from '@/types'
 
-import { fetchPdfStatus, fetchSheet, isBackendEnabled, regeneratePdf, saveSheet } from './api'
+import {
+  fetchDefinition,
+  fetchPdfStatus,
+  fetchSheet,
+  isBackendEnabled,
+  regeneratePdf,
+  saveSheet,
+} from './api'
 
 const mockSurveyState: SurveyState = {
   userName: 'テストユーザー',
@@ -19,6 +27,29 @@ const mockSurveyState: SurveyState = {
     },
   ],
 }
+
+describe('fetchDefinition', () => {
+  it('定義の API を相対のパスで呼び、応答をそのまま返す', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(testDefinition))
+
+    expect(await fetchDefinition()).toEqual(testDefinition)
+    expect(fetchSpy).toHaveBeenCalledWith('/api/survey')
+  })
+
+  it('応答が ok でない場合は null を返す', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      Response.json({ title: 'Internal Server Error' }, { status: 500 }),
+    )
+
+    expect(await fetchDefinition()).toBeNull()
+  })
+
+  it('通信に失敗した場合は null を返す', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+
+    expect(await fetchDefinition()).toBeNull()
+  })
+})
 
 describe('isBackendEnabled', () => {
   afterEach(() => {

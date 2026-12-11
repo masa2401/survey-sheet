@@ -7,7 +7,7 @@ import type { PdfGenerationState } from '@/composables/usePdfStatus'
 import PdfButton from './PdfButton.vue'
 
 /**
- * `MenuItemButton` は `DropdownMenuItem` 由来で `MenuRoot` のコンテキストを要求する。
+ * `ShareMenuItem` は `DropdownMenuItem` 由来で `MenuRoot` のコンテキストを要求する。
  * ここで検証したいのは state から表示・変種・可否への対応付けなので、
  * 受け取った props を DOM 属性として出すクリック駆動のスタブへ差し替える。
  *
@@ -34,7 +34,7 @@ const MENU_ITEM_STUB = {
 const renderPdfButton = (state: PdfGenerationState, progress = 0) =>
   render(PdfButton, {
     props: { state, progress },
-    global: { stubs: { MenuItemButton: MENU_ITEM_STUB } },
+    global: { stubs: { ShareMenuItem: MENU_ITEM_STUB } },
   })
 
 const menuItem = () => screen.getByRole('button')

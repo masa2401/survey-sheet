@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CATEGORY_MASTERS } from '@/data/questions'
 import * as apiUtils from '@/utils/api'
 
-import { useSurveyStore } from './useSurveyStore'
+import { useAnswerStore } from './useAnswerStore'
 
 vi.mock('@/utils/api')
 
-describe('useSurveyStore', () => {
+describe('useAnswerStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
@@ -18,17 +18,17 @@ describe('useSurveyStore', () => {
 
   describe('初期状態', () => {
     it('userName が空文字で初期化される', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       expect(store.userName).toBe('')
     })
 
     it('マスターデータの数だけ selections が作られる', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       expect(store.selections).toHaveLength(CATEGORY_MASTERS.length)
     })
 
     it('isCheckedByDefault: true のカテゴリのみ isChecked: true になる', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       const checked = store.selections.filter((s) => s.isChecked)
       expect(checked).toHaveLength(1)
       expect(checked[0]!.categoryId).toBe(1)
@@ -39,7 +39,7 @@ describe('useSurveyStore', () => {
 
   describe('setUserName', () => {
     it('userName が更新される', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setUserName('山田太郎')
       expect(store.userName).toBe('山田太郎')
     })
@@ -49,20 +49,20 @@ describe('useSurveyStore', () => {
 
   describe('setCategoryChecked', () => {
     it('存在するカテゴリの isChecked が更新される', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setCategoryChecked(2, true)
       expect(store.selections.find((s) => s.categoryId === 2)?.isChecked).toBe(true)
     })
 
     it('存在しないカテゴリIDを指定しても何も起きない', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       const before = JSON.stringify(store.selections)
       store.setCategoryChecked(999, true)
       expect(JSON.stringify(store.selections)).toBe(before)
     })
 
     it('チェックを外すと、そのカテゴリの回答（isChecked/value）がリセットされる', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 4 })
 
       store.setCategoryChecked(1, false)
@@ -76,7 +76,7 @@ describe('useSurveyStore', () => {
     })
 
     it('あるカテゴリのチェックを外しても、他カテゴリの回答は影響を受けない', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setCategoryChecked(2, true)
       store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 5 })
 
@@ -95,18 +95,18 @@ describe('useSurveyStore', () => {
 
   describe('hasAnswers', () => {
     it('初期状態では false', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       expect(store.hasAnswers).toBe(false)
     })
 
     it('isChecked なカテゴリに回答があれば true', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setAnswerSelection(1, 1, 1, { isChecked: true })
       expect(store.hasAnswers).toBe(true)
     })
 
     it('（不整合データ対策）isChecked: false のカテゴリに isChecked な回答が残っていても false', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       const target = store.selections.find((s) => s.categoryId === 2)!
       target.isChecked = false
       target.questions.forEach((q) => {
@@ -123,7 +123,7 @@ describe('useSurveyStore', () => {
 
   describe('setAnswerSelection', () => {
     it('存在する回答の isChecked / value が更新される', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 3 })
       const answer = store.selections
         .find((s) => s.categoryId === 1)!
@@ -134,14 +134,14 @@ describe('useSurveyStore', () => {
     })
 
     it('存在しない answerId を指定しても何も起きない', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       const before = JSON.stringify(store.selections)
       store.setAnswerSelection(1, 1, 999, { isChecked: true })
       expect(JSON.stringify(store.selections)).toBe(before)
     })
 
     it('存在しない categoryId / questionId を指定しても何も起きない', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       const before = JSON.stringify(store.selections)
       store.setAnswerSelection(999, 999, 1, { isChecked: true })
       expect(JSON.stringify(store.selections)).toBe(before)
@@ -153,7 +153,7 @@ describe('useSurveyStore', () => {
   describe('getSavedIdOrSave', () => {
     it('未保存の場合は saveSheet を呼び、新しい ID を返す', async () => {
       vi.mocked(apiUtils.saveSheet).mockResolvedValue('new-id')
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       const id = await store.getSavedIdOrSave()
 
@@ -164,14 +164,14 @@ describe('useSurveyStore', () => {
 
     it('saveSheet が null を返す場合はエラーを throw する', async () => {
       vi.mocked(apiUtils.saveSheet).mockResolvedValue(null)
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       await expect(store.getSavedIdOrSave()).rejects.toThrow('保存に失敗しました')
     })
 
     it('内容が同じで検証済みの場合は saveSheet を呼ばず既存 ID を返す', async () => {
       vi.mocked(apiUtils.saveSheet).mockResolvedValue('existing-id')
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       await store.getSavedIdOrSave()
       vi.mocked(apiUtils.saveSheet).mockClear()
@@ -184,7 +184,7 @@ describe('useSurveyStore', () => {
 
     it('内容が同じだが未検証の場合は fetchSheet で存在確認する', async () => {
       vi.mocked(apiUtils.saveSheet).mockResolvedValue('existing-id')
-      const firstStore = useSurveyStore()
+      const firstStore = useAnswerStore()
       await firstStore.getSavedIdOrSave()
       const persisted = {
         userName: firstStore.userName,
@@ -194,7 +194,7 @@ describe('useSurveyStore', () => {
       }
 
       setActivePinia(createPinia())
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.$patch(persisted)
 
       vi.mocked(apiUtils.fetchSheet).mockResolvedValue({
@@ -212,7 +212,7 @@ describe('useSurveyStore', () => {
 
     const restoreUnverifiedStore = async () => {
       vi.mocked(apiUtils.saveSheet).mockResolvedValue('existing-id')
-      const firstStore = useSurveyStore()
+      const firstStore = useAnswerStore()
       await firstStore.getSavedIdOrSave()
       const persisted = {
         userName: firstStore.userName,
@@ -222,7 +222,7 @@ describe('useSurveyStore', () => {
       }
 
       setActivePinia(createPinia())
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.$patch(persisted)
       vi.mocked(apiUtils.saveSheet).mockClear()
       return store
@@ -258,7 +258,7 @@ describe('useSurveyStore', () => {
 
     it('内容が変わっていれば savedSheetId があっても新規保存される', async () => {
       vi.mocked(apiUtils.saveSheet).mockResolvedValueOnce('id-before-change')
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       await store.getSavedIdOrSave()
 
       store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 5 })
@@ -272,7 +272,7 @@ describe('useSurveyStore', () => {
 
     it('未チェックの回答の値だけが変わった場合は、保存し直さずに既存 ID を返す', async () => {
       vi.mocked(apiUtils.saveSheet).mockResolvedValueOnce('existing-id')
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       await store.getSavedIdOrSave()
 
       // チェックして習熟度を付けた後でチェックを外すと、値だけが残る（AnswerItem.vue の挙動）
@@ -292,7 +292,7 @@ describe('useSurveyStore', () => {
           resolveSave = resolve
         }),
       )
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       const first = store.getSavedIdOrSave()
       const second = store.getSavedIdOrSave()
@@ -312,7 +312,7 @@ describe('useSurveyStore', () => {
           }),
         )
         .mockResolvedValueOnce('id-after-change')
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       const first = store.getSavedIdOrSave()
       // 判定は前の呼び出しの完了を待ってから始まるため、1回目の保存が始まってから内容を変える
@@ -331,7 +331,7 @@ describe('useSurveyStore', () => {
       vi.mocked(apiUtils.saveSheet)
         .mockRejectedValueOnce(new Error('保存に失敗しました'))
         .mockResolvedValueOnce('retry-id')
-      const store = useSurveyStore()
+      const store = useAnswerStore()
 
       const first = store.getSavedIdOrSave()
       const second = store.getSavedIdOrSave()

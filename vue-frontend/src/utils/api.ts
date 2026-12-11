@@ -1,4 +1,4 @@
-import type { SurveyState } from '@/types'
+import type { Definition, SurveyState } from '@/types'
 
 import { type SheetDto, toSheetDto, toSurveyState } from './sheetMapper'
 
@@ -29,6 +29,16 @@ const failedResult = (httpStatus: number): { status: 'failed'; retryable: boolea
 })
 
 export const isBackendEnabled = (): boolean => !!getApiBase()
+
+export const fetchDefinition = async (): Promise<Definition | null> => {
+  try {
+    const res = await fetch('/api/survey')
+    if (!res.ok) return null
+    return (await res.json()) as Definition
+  } catch {
+    return null
+  }
+}
 
 export const saveSheet = async (state: SurveyState): Promise<string | null> => {
   if (!isBackendEnabled()) return null

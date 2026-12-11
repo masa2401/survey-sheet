@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 
-import { useGuestGate } from './useGuestGate'
+import { useNameGate } from './useNameGate'
 
 const stubMatchMedia = (prefersReducedMotion: boolean): void => {
   vi.stubGlobal(
@@ -28,7 +28,7 @@ const mountNameInput = (): HTMLInputElement => {
   return input
 }
 
-describe('useGuestGate', () => {
+describe('useNameGate', () => {
   let scrollToSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
@@ -45,21 +45,21 @@ describe('useGuestGate', () => {
 
   describe('isGuest', () => {
     it('userName が空の場合 true になる', () => {
-      const { isGuest } = useGuestGate()
+      const { isGuest } = useNameGate()
       expect(isGuest.value).toBe(true)
     })
 
     it('userName が空白のみの場合も true になる（trim後で判定）', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setUserName('   ')
-      const { isGuest } = useGuestGate()
+      const { isGuest } = useNameGate()
       expect(isGuest.value).toBe(true)
     })
 
     it('userName が設定されている場合 false になる', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setUserName('山田太郎')
-      const { isGuest } = useGuestGate()
+      const { isGuest } = useNameGate()
       expect(isGuest.value).toBe(false)
     })
   })
@@ -70,7 +70,7 @@ describe('useGuestGate', () => {
     it('name-input へ preventScroll 付きでフォーカスする', () => {
       const input = mountNameInput()
       const focusSpy = vi.spyOn(input, 'focus')
-      const { goToNameInput } = useGuestGate()
+      const { goToNameInput } = useNameGate()
 
       goToNameInput()
 
@@ -79,7 +79,7 @@ describe('useGuestGate', () => {
 
     it('ページ最上部へスクロールする', () => {
       mountNameInput()
-      const { goToNameInput } = useGuestGate()
+      const { goToNameInput } = useNameGate()
 
       goToNameInput()
 
@@ -87,7 +87,7 @@ describe('useGuestGate', () => {
     })
 
     it('name-input が存在しなくても例外にならず、スクロールは行われる', () => {
-      const { goToNameInput } = useGuestGate()
+      const { goToNameInput } = useNameGate()
 
       expect(() => goToNameInput()).not.toThrow()
       expect(scrollToSpy).toHaveBeenCalledOnce()
@@ -99,7 +99,7 @@ describe('useGuestGate', () => {
   describe('スクロール挙動', () => {
     it('モーション低減が有効な場合は behavior が auto になる', () => {
       stubMatchMedia(true)
-      const { goToNameInput } = useGuestGate()
+      const { goToNameInput } = useNameGate()
 
       goToNameInput()
 
@@ -108,7 +108,7 @@ describe('useGuestGate', () => {
 
     it('モーション低減が無効な場合は behavior が smooth になる', () => {
       stubMatchMedia(false)
-      const { goToNameInput } = useGuestGate()
+      const { goToNameInput } = useNameGate()
 
       goToNameInput()
 
@@ -117,7 +117,7 @@ describe('useGuestGate', () => {
 
     it('matchMedia が未実装の環境でも behavior は smooth になる', () => {
       vi.stubGlobal('matchMedia', undefined)
-      const { goToNameInput } = useGuestGate()
+      const { goToNameInput } = useNameGate()
 
       goToNameInput()
 
@@ -131,7 +131,7 @@ describe('useGuestGate', () => {
     it('ゲスト時は action を実行せず、名前入力欄へ誘導する', () => {
       const input = mountNameInput()
       const focusSpy = vi.spyOn(input, 'focus')
-      const { guard } = useGuestGate()
+      const { guard } = useNameGate()
       const action = vi.fn()
 
       guard(action)
@@ -142,9 +142,9 @@ describe('useGuestGate', () => {
     })
 
     it('非ゲスト時は action を実行し、スクロールは起きない', () => {
-      const store = useSurveyStore()
+      const store = useAnswerStore()
       store.setUserName('山田太郎')
-      const { guard } = useGuestGate()
+      const { guard } = useNameGate()
       const action = vi.fn()
 
       guard(action)

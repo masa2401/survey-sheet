@@ -17,8 +17,8 @@ import ShareUrlButton from './ShareUrlButton.vue'
 
 const mockGetSavedIdOrSave = vi.fn()
 
-vi.mock('@/stores/useSurveyStore', () => ({
-  useSurveyStore: () => ({
+vi.mock('@/stores/useAnswerStore', () => ({
+  useAnswerStore: () => ({
     getSavedIdOrSave: mockGetSavedIdOrSave,
     surveyState: { userName: 'テストユーザー', selections: [] },
   }),

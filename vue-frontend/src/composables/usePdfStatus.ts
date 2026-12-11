@@ -57,7 +57,7 @@ export interface UsePdfStatusReturn {
  * 想定時間を超えた場合は `slow` に切り替えて文言で伝える。
  *
  * メニューの開閉でポーリングが巻き戻らないよう、開閉に依らず生存する側
- * （`ShareButton`）で呼ぶこと。
+ * （`ShareMenu`）で呼ぶこと。
  */
 export const usePdfStatus = (sheetId: Ref<string | null>): UsePdfStatusReturn => {
   const state = ref<PdfGenerationState>('waiting')

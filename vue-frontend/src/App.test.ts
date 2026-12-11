@@ -5,13 +5,17 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { testDefinition } from '@/testing/definition'
 import type { CategorySelection, SurveyState } from '@/types/state'
 import * as apiUtils from '@/utils/api'
 import { ROUTES } from '@/utils/constants'
+import { getDefinition } from '@/utils/definition'
 import { encodeSurveyState } from '@/utils/shareUtils'
 import ResultPage from '@/views/ResultPage.vue'
 
 import App from './App.vue'
+
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
 
 /**
  * ページ単体のテストでは `<router-view>` と `<transition mode="out-in">` を通らないため、
@@ -42,6 +46,7 @@ describe('App（ページ遷移）', () => {
   let router: ReturnType<typeof buildRouter>
 
   beforeEach(async () => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
     router = buildRouter()
     await router.push(ROUTES.RESULT)
   })
@@ -62,7 +67,7 @@ describe('App（ページ遷移）', () => {
           TheHeader: true,
           TheFooter: true,
           'font-awesome-icon': true,
-          ShareButton: { template: '<div data-testid="share-button" />' },
+          ShareMenu: { template: '<div data-testid="share-button" />' },
           AnimatedIconButton: {
             props: ['icon', 'label', 'animationType', 'variant'],
             emits: ['click'],
@@ -116,5 +121,26 @@ describe('App（ページ遷移）', () => {
 
     expect(await findHeading('自分')).toBeInTheDocument()
     expect(screen.getByTestId('share-button')).toBeInTheDocument()
+  })
+})
+
+describe('App（定義の読み込みに失敗したとき）', () => {
+  beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(null)
+  })
+
+  it('URL に対応するページの代わりに、失敗の画面を表示する', async () => {
+    const router = buildRouter()
+    await router.push(ROUTES.SURVEY)
+
+    render(App, {
+      global: {
+        plugins: [router, createTestingPinia()],
+        stubs: { TheHeader: true, TheFooter: true, 'font-awesome-icon': true },
+      },
+    })
+
+    expect(screen.getByRole('heading', { name: '読み込みに失敗しました' })).toBeInTheDocument()
+    expect(screen.queryByText('アンケートページ')).not.toBeInTheDocument()
   })
 })

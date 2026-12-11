@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue'
 
 import { useSuccessFeedback } from '@/composables/useSuccessFeedback'
-import { useSurveyStore } from '@/stores/useSurveyStore'
+import { useAnswerStore } from '@/stores/useAnswerStore'
 import { isBackendEnabled } from '@/utils/api'
 import { copyToClipboard, createShareUrl, createShareUrlById } from '@/utils/shareUtils'
 
-import MenuItemButton from './MenuItemButton.vue'
+import ShareMenuItem from './ShareMenuItem.vue'
 
-const store = useSurveyStore()
+const store = useAnswerStore()
 const isSaving = ref<boolean>(false)
 
 const emit = defineEmits<{ done: [] }>()
@@ -51,7 +51,7 @@ const feedback = computed(() => (copySuccess.value ? 'success' : undefined))
 </script>
 
 <template>
-  <MenuItemButton
+  <ShareMenuItem
     :icon="icon"
     :text="text"
     :feedback="feedback"

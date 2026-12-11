@@ -213,7 +213,7 @@ export const answerSkill = async (page: Page, label: string, level: number): Pro
 
 /**
  * 回答済みの状態を localStorage に書き込んでから結果ページを開く。
- * 保存形式は `src/stores/useSurveyStore.ts` の persist 設定に合わせる。
+ * 保存形式は `src/stores/useAnswerStore.ts` の persist 設定に合わせる。
  */
 export const seedAndGotoResult = async (
   page: Page,
