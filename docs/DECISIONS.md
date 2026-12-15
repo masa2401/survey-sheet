@@ -10,8 +10,8 @@
 - Go への置き換えは、アプリの大枠を Spring Boot 版で完成させた後に行う
 - Spring Boot 版は、機能を固めるための実装。ある程度確かめられれば足りる
   - Spring Boot と Go で設計の考え方が大きく違うところは、Go の考え方を優先する
-- 配布用の整備（ROADMAP の段階7）は、Go に置き換えた後に行う
-- 配信は同一デプロイを既定にする
+- 配布用の整備（ROADMAP の段階6）は、Go に置き換えた後に行う
+- 配信は同一デプロイだけにする
 - 公開デプロイ（このリポジトリのアプリを自分で公開して運用すること）は、とりあえず考えない
 - 設問の差し替えは、管理者が定義ファイルを編集して再起動する形
   - 最小構成では、画面からの編集機能と認証は持たない。形になってから、管理画面の追加を検討する
@@ -45,11 +45,11 @@
 - 管理者に渡す設定ファイルは `config.json` にする
   - 入れるのは、管理者が変えたくなる、アプリの機能に関する設定（名前の文字数の上限、シートの期限の日数など）。DB の接続などのデプロイの設定は入れない
   - アプリは環境変数で設定を受け取る。管理者が `config.json` の値を変えると、その値が環境変数としてアプリに渡る
-  - `config.json` の側：`USER_NAME_MAX_LENGTH`・`SHEET_EXPIRY_DAYS`・`RATE_LIMIT_MAX_SHEETS`・`RATE_LIMIT_WINDOW`
-  - `.env` の側（デプロイの設定）：`TRUSTED_PROXIES`・`PUBLIC_URL`・`API_PUBLIC_URL`・`TZ`・`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE`
+  - `config.json` の側：`USER_NAME_MAX_LENGTH`・`SHEET_EXPIRY_DAYS`
+  - `.env` の側（デプロイの設定）：`PUBLIC_URL`・`TZ`・`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE`
   - compose に直接書くもの（compose のサービスの名前と結び付く値）：`PDF_PAGE_URL`・`GOTENBERG_URL`
-  - `config.json` から環境変数へ渡す仕組みは、実装のとき、または段階7で決める
-- 配布の形のイメージ（細かい構成は段階6・7で決める）
+  - `config.json` から環境変数へ渡す仕組みは、実装のとき、または段階6で決める
+- 配布の形のイメージ（細かい構成は段階5・6で決める）
 
   ```
   コンテナイメージ
@@ -80,7 +80,7 @@
 - コード（型・テスト・e2e のロケーター `data-slot="category-card"` など）と DB の名前は、定義の名前に置き換える
 - グループの `id`
   - 管理者が文字列で書く（例：`engineer`）。HTML の `id` 属性にも使う
-  - `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`（ハイフンの規則はアイコン名の `pattern` と揃える）
+  - `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`
   - 2つの配列をまたいで重複させない
 - 設問と項目には `id` を書かない
   - アプリが配列の順序から番号を振る（1始まり、親の中で振り直す）
@@ -118,13 +118,14 @@
 - 既定値は、バックエンドのコードに持ち、起動時の検証の後に当ててメモリに持つ
   - Spring Boot 版は Java の定数、Go 版は構造体の値で書く
   - `top.heading` の既定値は、起動時にグループの件数から決める（「TOP」の表）
-- 複数の場面で使うもの（`appName`・`fileName`・`scale`・`groupIcons`）と、場面ごとのもの（`top`・`result`・`csv`）に分ける
+- 複数の場面で使うもの（`appName`・`appIcon`・`fileName`・`scale`・`groupIcons`）と、場面ごとのもの（`top`・`result`・`csv`）に分ける
 - 見出しのキーは `heading` に揃える
 - 項目と既定値
 
   | 項目              | 内容                                                          | 既定値                                 |
   | ----------------- | ------------------------------------------------------------- | -------------------------------------- |
   | `appName`         | アプリ名（ヘッダーとブラウザのタブ）                          | アンケート                             |
+  | `appIcon`         | ヘッダーのアプリ名のアイコン                                  | なし                                   |
   | `fileName`        | CSV と PDF のファイル名（`{name}` と `{date}` を使える）       | `{name}_アンケート_{date}`             |
   | `scale.name`      | 尺度の名前                                                    | 評価                                   |
   | `scale.levels`    | 5段階それぞれの説明                                           | 低い／やや低い／ふつう／やや高い／高い |
@@ -142,11 +143,11 @@
 - 星の表示（★★★☆☆）と、凡例の各段階の文字列（星と `scale.levels` の説明）は、フロントが評価の数値と `scale.levels` から作る。API は星の文字列を返さない
   - CSV の星は、バックエンドで作る（「CSV」）
 - アイコン
-  - グループのアイコン（`groupIcons`）と、ヘッダーのアプリ名のアイコンを、管理者が指定できる。ヘッダーのアイコンも、グループのアイコンと同じ指定の仕方にする
-  - 指定の無いグループには表示しない
-  - Lucide の名前か、管理者が用意した SVG（`custom/` で始まる名前）を指定する
-  - SVG ファイルを配信し、CSS のマスクで文字色の単色として表示する（`@lucide/vue` を名前で動的に読み込まない）
-  - `custom/` の SVG はフォルダから配信する。ファイルが無くても起動は止めず、アイコンが出なくなるだけにする
+  - グループのアイコン（`groupIcons`）と、ヘッダーのアプリ名のアイコン（`appIcon`）を、管理者が指定できる。指定の無いものには表示しない
+  - 管理者が用意した SVG ファイルを、アンケートのフォルダの `icons` に置き、ファイルの名前で指定する（例：`"engineer": "engineer.svg"`）
+  - SVG ファイルはバックエンドが配信し、CSS のマスクで文字色の単色として表示する（`@lucide/vue` を名前で動的に読み込まない）
+  - ファイルが無くても起動は止めず、アイコンが出なくなるだけにする
+  - サンプルのフォルダには、使っている SVG を同梱する
   - `groupIcons` のキーには、グループの `id` と同じ `pattern` と `patternErrorMessage` を付ける（2つのスキーマで揃える）
 
 ## 定義の API
@@ -194,7 +195,7 @@
 - `display`：`display.json` に既定値を当てた結果を返す。すべての項目が埋まった形になる
   - フロントが使わない `fileName`・`csv.*` も含める
 - `limits`：入力の規則のうち、管理者が設定する値。`userNameMaxLength` は名前の文字数の上限
-- 値が無い項目は、キーを残して `null` にする（`top.banner`・`top.heading`・`description`）
+- 値が無い項目は、キーを残して `null` にする（`appIcon`・`top.banner`・`top.heading`・`description`）
 
 ## シートの API
 
@@ -303,29 +304,13 @@
     | 期限切れ                     | 410              | `/problems/sheet-expired`            |
     | 未存在                       | 404              | `/problems/sheet-not-found`          |
     | PDF がまだ無い               | 404              | `/problems/pdf-not-ready`            |
-    | 回数制限                     | 429              | `/problems/rate-limited`             |
 
   - 入力の誤り（400）と 500 は `about:blank` のまま
   - 画面の文は、フロントの固定の文言から出す。`detail` の文は画面に出さない
-- 回数制限
-  - アプリに持つが、既定は無効。有効にするのは管理者
-  - 保存の処理で新しい行を作ったときだけ、IP ごとに数える。同じ冪等キーのシートを返したときは数えない
-  - 組み立て・読み出し・`/status`・ダウンロードには掛けない
-  - バックエンドが1台で動く前提で、メモリに持つ
-  - 環境変数
-    - `RATE_LIMIT_MAX_SHEETS`：時間の幅の中で、1つの IP が新しく作れるシートの数。0 で無効（既定値は0）
-    - `RATE_LIMIT_WINDOW`：数える時間の幅。`10m`・`1h` のように単位つきで書く（既定値は `10m`）。Go 版は `time.ParseDuration`、Spring Boot 版は `Duration` で読む
-  - 上限が負の数、時間の幅が読めない値か0以下なら、起動を止める
-- IP の取り方
-  - 管理者が信頼するプロキシを設定したときだけ、`X-Forwarded-For` を読む。右から読み、信頼するプロキシのアドレスを飛ばす
-  - 設定が無ければ、接続元のアドレスを使う（Spring Boot 版は `getRemoteAddr()`、Go 版は `r.RemoteAddr`）
-  - 環境変数 `TRUSTED_PROXIES`：信頼するプロキシのアドレスか、アドレスの範囲（CIDR）を、カンマで区切って書く。未設定ならヘッダーを読まない。アドレスとして読めない値なら、起動を止める
-  - 信頼するプロキシの設定が要るのは、回数制限を有効にしたときだけ
 - 公開の URL
   - 管理者が環境変数で書く
-  - `PUBLIC_URL`：利用者が開く画面の URL。共有 URL（`…/#/result?id=…`）に使う。未設定、または `http`・`https` の URL として読めなければ、起動を止める
-  - `API_PUBLIC_URL`：ブラウザから見た API の URL。ダウンロードの URL に使う。未設定なら `PUBLIC_URL` と同じ（同一デプロイ）
-  - 開発の compose：`PUBLIC_URL=http://localhost:5173`、`API_PUBLIC_URL=http://localhost:8080`
+  - `PUBLIC_URL`：利用者が開く画面の URL。共有 URL（`…/#/result?id=…`）とダウンロードの URL に使う。未設定、または `http`・`https` の URL として読めなければ、起動を止める
+  - 開発の compose：`PUBLIC_URL=http://localhost:5173`
   - 配布物の `.env.example` と compose：`PUBLIC_URL=http://localhost:8080`
   - PDF の描画役が開く URL は、`PUBLIC_URL` とは別に持つ（「PDF 生成」の `PDF_PAGE_URL`）
 
@@ -637,7 +622,7 @@
   - 失敗の後は、同じ PDF 生成の API で頼み直せる
   - 依頼の入口は、PDF 生成の API だけにする。`regenerate` は持たない
   - PDF 生成の API は、保存の処理を通った後は、PDF の状態（生成中・完了・失敗）によらず 202 を返す。保存の処理のエラーは、ほかの共有操作と同じに返す
-  - バックエンドが1台で動く前提（`SaveRateLimiter` と同じ）
+  - バックエンドが1台で動く前提
 - 描画役に同時に頼む数の上限は、バックエンドで掛ける
   - 件数に上限のある待ち行列で待たせ、あふれたら描画を頼まない（failed になる。PDF 生成の API は 202 のまま）
   - Spring Boot 版は PDF 専用の `ThreadPoolTaskExecutor`（スレッド数＝同時に頼む数、`queueCapacity`＝待ち行列の数）。あふれたときの `TaskRejectedException` で判定する
