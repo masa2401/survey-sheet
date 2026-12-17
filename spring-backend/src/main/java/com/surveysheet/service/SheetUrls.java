@@ -9,24 +9,20 @@ import org.springframework.stereotype.Component;
 
 import com.surveysheet.exception.StartupException;
 
-/** 利用者に渡す URL と、描画役が開く URL を、環境変数（PUBLIC_URL・API_PUBLIC_URL・PDF_PAGE_URL）から組み立てる */
+/** 利用者に渡す URL と、描画役が開く URL を、環境変数（PUBLIC_URL・PDF_PAGE_URL）から組み立てる */
 @Component
 public class SheetUrls {
 
   private final String base;
-  private final String apiBase;
   private final String pdfPageBase;
 
   public SheetUrls(@Value("${app.public-url:}") String publicUrl,
-      @Value("${app.api-public-url:}") String apiPublicUrl,
       @Value("${app.pdf-page-url:}") String pdfPageUrl) {
     if (publicUrl.isBlank()) {
       throw new StartupException("環境変数 PUBLIC_URL が設定されていません。利用者が開く画面の URL（例：https://survey.example.com）を指定してください。");
     }
     this.base = parse("PUBLIC_URL", publicUrl);
-    // 未設定なら、画面と API を同じところから配信する（同一デプロイ）
-    this.apiBase = apiPublicUrl.isBlank() ? base : parse("API_PUBLIC_URL", apiPublicUrl);
-    // 未設定なら、描画役も利用者と同じ URL を開く（フロントを別にデプロイしたときなど）
+    // 未設定なら、描画役も利用者と同じ URL を開く
     this.pdfPageBase = pdfPageUrl.isBlank() ? base : parse("PDF_PAGE_URL", pdfPageUrl);
   }
 
@@ -39,11 +35,11 @@ public class SheetUrls {
   }
 
   public String csvDownload(UUID sheetId) {
-    return apiBase + "/api/sheets/" + sheetId + "/csv";
+    return base + "/api/sheets/" + sheetId + "/csv";
   }
 
   public String pdfDownload(UUID sheetId) {
-    return apiBase + "/api/sheets/" + sheetId + "/pdf";
+    return base + "/api/sheets/" + sheetId + "/pdf";
   }
 
   private static String resultPath(UUID sheetId) {

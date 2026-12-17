@@ -6,6 +6,7 @@ import java.util.Map;
 /** display.json に既定値を当てた表示設定。値が無い項目（看板が無いときなど）は null にする */
 public record Display(
     String appName,
+    String appIcon,
     String fileName,
     Scale scale,
     Map<String, String> groupIcons,

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "survey.schema.json",
   "title": "設問の定義（survey.json）",
-  "description": "グループ・設問・項目の定義（書き換えると版が変わり、保存済みの回答は無効になる）",
+  "description": "グループ・設問・項目の定義（書き換えるとバージョンが変わり、保存済みの回答は無効になる）",
   "type": "object",
   "required": ["alwaysShownGroups", "selectableGroups"],
   "additionalProperties": false,

@@ -22,8 +22,8 @@ export interface SurveyState {
   selections: CategorySelection[]
 }
 
-/** 入力チェックのエラー1件。表示するコンポーネント（ValidationAlert.vue）と区別するため Item を付ける */
-export interface ValidationErrorItem {
-  categoryLabel: string
+/** 入力チェックのエラー1件 */
+export interface ValidationError {
+  groupLabel: string
   questionTitle: string
 }

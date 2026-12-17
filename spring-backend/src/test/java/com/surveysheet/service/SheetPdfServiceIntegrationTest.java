@@ -107,7 +107,7 @@ class SheetPdfServiceIntegrationTest {
       return PDF;
     });
 
-    Sheet sheet = service.request(request(UUID.randomUUID()), "a");
+    Sheet sheet = service.request(request(UUID.randomUUID()));
     awaitStatus(sheet.getId(), Status.READY);
 
     verify(renderer).render("http://app:8080/#/result?id=" + sheet.getId());
@@ -124,14 +124,14 @@ class SheetPdfServiceIntegrationTest {
     UUID key = UUID.randomUUID();
     when(renderer.render(anyString())).thenThrow(new IllegalStateException("描画できない"));
 
-    Sheet sheet = service.request(request(key), "a");
+    Sheet sheet = service.request(request(key));
     awaitStatus(sheet.getId(), Status.FAILED);
 
     verify(renderer).render(anyString());
     assertThatThrownBy(() -> service.download(sheet.getId())).isInstanceOf(PdfNotReadyException.class);
 
     doReturn(PDF).when(renderer).render(anyString());
-    service.request(request(key), "a");
+    service.request(request(key));
     awaitStatus(sheet.getId(), Status.READY);
   }
 
@@ -141,13 +141,13 @@ class SheetPdfServiceIntegrationTest {
     UUID key = UUID.randomUUID();
     holdRenderer();
 
-    Sheet sheet = service.request(request(key), "a");
+    Sheet sheet = service.request(request(key));
     assertThat(service.status(sheet.getId())).isEqualTo(Status.GENERATING);
-    service.request(request(key), "a");
+    service.request(request(key));
 
     release.countDown();
     awaitStatus(sheet.getId(), Status.READY);
-    service.request(request(key), "a");
+    service.request(request(key));
 
     verify(renderer, times(1)).render(anyString());
   }
@@ -157,9 +157,9 @@ class SheetPdfServiceIntegrationTest {
   void rejectsWhenQueueIsFull() throws Exception {
     holdRenderer();
 
-    Sheet running = service.request(request(UUID.randomUUID()), "a");
-    Sheet waiting = service.request(request(UUID.randomUUID()), "a");
-    Sheet rejected = service.request(request(UUID.randomUUID()), "a");
+    Sheet running = service.request(request(UUID.randomUUID()));
+    Sheet waiting = service.request(request(UUID.randomUUID()));
+    Sheet rejected = service.request(request(UUID.randomUUID()));
 
     assertThat(service.status(rejected.getId())).isEqualTo(Status.FAILED);
     release.countDown();
@@ -172,7 +172,7 @@ class SheetPdfServiceIntegrationTest {
   @Test
   @DisplayName("PDF を一度も頼んでいないシートは failed で、ダウンロードは PDF が無いと断る")
   void notRequested() {
-    Sheet sheet = sheetService.save(request(UUID.randomUUID()), "a");
+    Sheet sheet = sheetService.save(request(UUID.randomUUID()));
 
     assertThat(service.status(sheet.getId())).isEqualTo(Status.FAILED);
     assertThatThrownBy(() -> service.download(sheet.getId())).isInstanceOf(PdfNotReadyException.class);
@@ -182,7 +182,7 @@ class SheetPdfServiceIntegrationTest {
   @DisplayName("期限切れのシートは、状態もダウンロードも断る")
   void rejectsExpiredSheet() throws Exception {
     when(renderer.render(anyString())).thenReturn(PDF);
-    Sheet sheet = service.request(request(UUID.randomUUID()), "a");
+    Sheet sheet = service.request(request(UUID.randomUUID()));
     awaitStatus(sheet.getId(), Status.READY);
 
     expire(sheet.getId());
@@ -195,7 +195,7 @@ class SheetPdfServiceIntegrationTest {
   @DisplayName("シートを定期削除で消すと、PDF の行も一緒に消える")
   void deletesPdfWithSheet() throws Exception {
     when(renderer.render(anyString())).thenReturn(PDF);
-    Sheet sheet = service.request(request(UUID.randomUUID()), "a");
+    Sheet sheet = service.request(request(UUID.randomUUID()));
     awaitStatus(sheet.getId(), Status.READY);
 
     expire(sheet.getId());

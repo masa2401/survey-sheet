@@ -1,15 +1,18 @@
-import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { createTestingPinia } from '@pinia/testing'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useAnswerStore } from '@/stores/useAnswerStore'
+import { itemKey } from '@/stores/useAnswerStore'
+import { testDefinition } from '@/testing/definition'
 import { ROUTES } from '@/utils/constants'
+import { getDefinition } from '@/utils/definition'
 
 import SurveyPage from './SurveyPage.vue'
+
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
 
 const buildRouter = () =>
   createRouter({
@@ -20,56 +23,24 @@ const buildRouter = () =>
     ],
   })
 
-const makeSelections = (
-  answerOverrides: { isChecked: boolean; value?: number } = { isChecked: false },
-) => [
-  {
-    categoryId: 1,
-    isChecked: true,
-    questions: [
-      {
-        questionId: 1,
-        answers: [
-          { answerId: 1, ...answerOverrides },
-          { answerId: 2, isChecked: false },
-          { answerId: 3, isChecked: false },
-          { answerId: 4, isChecked: false },
-        ],
-      },
-      {
-        questionId: 2,
-        answers: [
-          { answerId: 1, isChecked: false },
-          { answerId: 2, isChecked: false },
-          { answerId: 3, isChecked: false },
-          { answerId: 4, isChecked: false },
-        ],
-      },
-      {
-        questionId: 3,
-        answers: [
-          { answerId: 1, isChecked: false },
-          { answerId: 2, isChecked: false },
-          { answerId: 3, isChecked: false },
-          { answerId: 4, isChecked: false },
-          { answerId: 5, isChecked: false },
-        ],
-      },
-    ],
-  },
-  { categoryId: 2, isChecked: false, questions: [] },
-  { categoryId: 3, isChecked: false, questions: [] },
-]
+const TOOL_A = itemKey('common', 1, 1)
+
+const LEVEL_REQUIRED = 'チェックを入れた項目には、評価の選択が必須です。'
+const NO_ANSWERS = '1つ以上の項目に回答してから次へ進んでください'
+const SUBMIT_HINT = 'すべてのチェック項目に評価を選択してください'
 
 describe('SurveyPage', () => {
   let router: ReturnType<typeof buildRouter>
 
   beforeEach(async () => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
     router = buildRouter()
     await router.push(ROUTES.SURVEY)
   })
 
-  const renderPage = (surveyState: Record<string, unknown> = {}) =>
+  const renderPage = (
+    state: { selectedGroupIds?: string[]; checkedItems?: Record<string, number | null> } = {},
+  ) =>
     render(SurveyPage, {
       global: {
         plugins: [
@@ -77,191 +48,115 @@ describe('SurveyPage', () => {
           createTestingPinia({
             stubActions: false,
             initialState: {
-              survey: {
-                userName: 'テストユーザー',
-                selections: makeSelections(),
-                ...surveyState,
+              answer: {
+                selectedGroupIds: [...(state.selectedGroupIds ?? [])],
+                checkedItems: { ...state.checkedItems },
               },
             },
           }),
         ],
-        stubs: {
-          'font-awesome-icon': true,
-          QuestionSection: {
-            props: {
-              question: Object,
-              questionNumber: Number,
-              flaggedAnswerIds: { type: Array, default: () => [] },
-            },
-            emits: ['update:answer'],
-            template: `<button
-              :data-flagged="flaggedAnswerIds.join(',')"
-              @click="$emit('update:answer', { answerId: 1, patch: { isChecked: true } })"
-            >質問{{ question.id }}に回答する</button>`,
-          },
-        },
+        stubs: { 'font-awesome-icon': true },
       },
     })
 
-  const submitButton = () => screen.getByRole('button', { name: '次へ進む' })
+  const groupHeadings = () =>
+    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent?.trim())
+
+  const submit = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole('button', { name: '次へ進む' }))
 
   // ─── 表示 ────────────────────────────────────────────────────
 
-  it('isChecked = true のカテゴリセクションが表示される', () => {
+  it('案内に尺度の名前を入れ、凡例を出す', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 2, name: '共通スキル' })).toBeInTheDocument()
+
+    expect(
+      screen.getByText('以下の質問で該当する項目を選択後、評価を選択してください。'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('★★★★★： 高い')).toBeInTheDocument()
   })
 
-  it('isChecked = false のカテゴリセクションは表示されない', () => {
-    renderPage({ selections: [{ categoryId: 1, isChecked: false, questions: [] }] })
-    expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0)
-  })
-
-  it('複数カテゴリが選択されている場合、両セクションが表示される', () => {
-    renderPage({
-      selections: [
-        { categoryId: 1, isChecked: true, questions: [] },
-        { categoryId: 2, isChecked: true, questions: [] },
-        { categoryId: 3, isChecked: false, questions: [] },
-      ],
-    })
-
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((el) => el.textContent)
-    expect(headings).toEqual(['共通スキル', 'プログラマ / ITエンジニア'])
-  })
-
-  it('カテゴリ名が表示される', () => {
+  it('全員が回答するグループは、選ばなくても出す', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('共通スキル')
+
+    expect(groupHeadings()).toEqual(['共通'])
   })
 
-  // ─── バリデーション ───────────────────────────────────────────────
+  it('選んだグループを、選んだ順ではなく定義の順に出す', () => {
+    renderPage({ selectedGroupIds: ['second', 'first'] })
 
-  it('回答が1件も無い場合は遷移できず、回答無しエラーが表示される', async () => {
+    expect(groupHeadings()).toEqual(['共通', '選べるグループ1', '選べるグループ2'])
+  })
+
+  it('アイコンの URL があるグループだけ、見出しにアイコンを出す', () => {
+    const { container } = renderPage({ selectedGroupIds: ['first', 'second'] })
+
+    const icons = container.querySelectorAll<HTMLElement>('[data-slot="survey-icon"]')
+    expect(Array.from(icons, (icon) => icon.style.getPropertyValue('--icon'))).toEqual([
+      'url(/api/icons/common.svg)',
+      'url(/api/icons/first.svg)',
+    ])
+  })
+
+  // ─── 送信 ────────────────────────────────────────────────────
+
+  it('回答が1件も無ければ移らず、回答が無いエラーを出す', async () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(submitButton())
+    await submit(user)
 
-    expect(
-      await screen.findByText('1つ以上の項目に回答してから次へ進んでください'),
-    ).toBeInTheDocument()
+    expect(screen.getByText(NO_ANSWERS)).toBeInTheDocument()
     expect(router.currentRoute.value.path).toBe(ROUTES.SURVEY)
   })
 
-  it('チェックあり・習熟度未選択の場合はエラーが表示される', async () => {
+  it('評価が未選択の項目があれば移らず、エラーと警告を出し、送信のボタンを押せない形にする', async () => {
     const user = userEvent.setup()
-    renderPage({ selections: makeSelections({ isChecked: true }) })
+    renderPage({ checkedItems: { [TOOL_A]: null } })
 
-    await user.click(submitButton())
+    await submit(user)
 
-    expect(
-      await screen.findByText('チェックを入れた項目には、習熟度の選択が必須です。'),
-    ).toBeInTheDocument()
+    expect(screen.getByText(LEVEL_REQUIRED)).toBeInTheDocument()
+    expect(screen.getByText('評価を選択してください')).toBeInTheDocument()
+    expect(screen.getByText(SUBMIT_HINT)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次へ進む' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     expect(router.currentRoute.value.path).toBe(ROUTES.SURVEY)
   })
 
-  it('エラー発生時に送信ボタンが無効化される', async () => {
+  it('評価を選んでから送れば、結果ページへ移る', async () => {
     const user = userEvent.setup()
-    renderPage({ selections: makeSelections({ isChecked: true }) })
+    renderPage({ checkedItems: { [TOOL_A]: 3 } })
 
-    await user.click(submitButton())
+    await submit(user)
 
-    expect(submitButton()).toHaveAttribute('aria-disabled', 'true')
+    await waitFor(() => expect(router.currentRoute.value.path).toBe(ROUTES.RESULT))
   })
 
-  it('isSubmitDisabled が true のときヒントテキストが表示される', async () => {
+  it('エラーの後に評価を選ぶと、エラーが消えて送信のボタンを押せるようになる', async () => {
     const user = userEvent.setup()
-    const { container } = renderPage({ selections: makeSelections({ isChecked: true }) })
+    renderPage({ checkedItems: { [TOOL_A]: null } })
+    await submit(user)
 
-    await user.click(submitButton())
+    await user.click(screen.getByRole('radio', { name: '評価 2: やや低い' }))
 
-    expect(container.querySelector('[data-slot="submit-hint"]')).toBeInTheDocument()
-  })
-
-  it('チェックあり・習熟度選択済みの場合はエラーなしで遷移できる', async () => {
-    const user = userEvent.setup()
-    renderPage({ selections: makeSelections({ isChecked: true, value: 3 }) })
-
-    await user.click(submitButton())
-
-    expect(router.currentRoute.value.path).toBe(ROUTES.RESULT)
-  })
-
-  it('エラー修正後は送信ボタンが再び有効になる', async () => {
-    const user = userEvent.setup()
-    renderPage({ selections: makeSelections({ isChecked: true }) })
-    const store = useAnswerStore()
-
-    await user.click(submitButton())
-    expect(submitButton()).toHaveAttribute('aria-disabled', 'true')
-
-    store.setAnswerSelection(1, 1, 1, { value: 3 })
-    await nextTick()
-
-    expect(submitButton()).toHaveAttribute('aria-disabled', 'false')
-  })
-
-  it('回答無しエラー表示後にチェックを入れると、回答無しエラーが消えて新たなエラーも出ない', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    const store = useAnswerStore()
-
-    await user.click(submitButton())
-    expect(
-      await screen.findByText('1つ以上の項目に回答してから次へ進んでください'),
-    ).toBeInTheDocument()
-
-    store.setAnswerSelection(1, 1, 1, { isChecked: true })
-    await nextTick()
-
-    expect(
-      screen.queryByText('1つ以上の項目に回答してから次へ進んでください'),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByText('チェックを入れた項目には、習熟度の選択が必須です。'),
-    ).not.toBeInTheDocument()
-    expect(submitButton()).toHaveAttribute('aria-disabled', 'false')
-  })
-
-  it('送信後に新しくチェックを入れてもエラーの件数は増えない', async () => {
-    const user = userEvent.setup()
-    renderPage({ selections: makeSelections({ isChecked: true }) })
-    const store = useAnswerStore()
-
-    await user.click(submitButton())
-    expect(await screen.findByText('（1件）')).toBeInTheDocument()
-
-    store.setAnswerSelection(1, 1, 2, { isChecked: true })
-    await nextTick()
-
-    expect(screen.getByText('（1件）')).toBeInTheDocument()
-  })
-
-  it('送信時に指摘した回答IDが QuestionSection へ渡される', async () => {
-    const user = userEvent.setup()
-    renderPage({ selections: makeSelections({ isChecked: true }) })
-
-    const firstQuestion = screen.getByRole('button', { name: '質問1に回答する' })
-    expect(firstQuestion).toHaveAttribute('data-flagged', '')
-
-    await user.click(submitButton())
-
-    expect(firstQuestion).toHaveAttribute('data-flagged', '1')
-    expect(screen.getByRole('button', { name: '質問2に回答する' })).toHaveAttribute(
-      'data-flagged',
-      '',
+    expect(screen.queryByText(LEVEL_REQUIRED)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次へ進む' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
     )
   })
 
-  it('QuestionSection から update:answer が発火すると setAnswerSelection が呼ばれる', async () => {
+  it('回答が無いエラーの後にチェックを入れると、そのエラーが消え、新しいエラーも出ない', async () => {
     const user = userEvent.setup()
     renderPage()
-    const store = useAnswerStore()
-    const spy = vi.spyOn(store, 'setAnswerSelection')
+    await submit(user)
 
-    await user.click(screen.getByRole('button', { name: '質問1に回答する' }))
+    await user.click(screen.getByRole('checkbox', { name: 'ツールA' }))
 
-    expect(spy).toHaveBeenCalledWith(1, 1, 1, { isChecked: true })
+    expect(screen.queryByText(NO_ANSWERS)).not.toBeInTheDocument()
+    expect(screen.queryByText(LEVEL_REQUIRED)).not.toBeInTheDocument()
   })
 })

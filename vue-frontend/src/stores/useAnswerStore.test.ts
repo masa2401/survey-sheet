@@ -1,344 +1,167 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { CATEGORY_MASTERS } from '@/data/questions'
-import * as apiUtils from '@/utils/api'
+import { testDefinition } from '@/testing/definition'
+import { getDefinition } from '@/utils/definition'
 
-import { useAnswerStore } from './useAnswerStore'
+import { itemKey, useAnswerStore } from './useAnswerStore'
 
-vi.mock('@/utils/api')
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+const COMMON_ITEM = itemKey('common', 1, 1)
+const FIRST_ITEM = itemKey('first', 1, 1)
 
 describe('useAnswerStore', () => {
   beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
     setActivePinia(createPinia())
-    vi.clearAllMocks()
   })
-
-  // ─── 初期状態 ──────────────────────────────────────────────
 
   describe('初期状態', () => {
-    it('userName が空文字で初期化される', () => {
+    it('選んだものは空で、版は今の定義の版', () => {
       const store = useAnswerStore()
+
       expect(store.userName).toBe('')
-    })
-
-    it('マスターデータの数だけ selections が作られる', () => {
-      const store = useAnswerStore()
-      expect(store.selections).toHaveLength(CATEGORY_MASTERS.length)
-    })
-
-    it('isCheckedByDefault: true のカテゴリのみ isChecked: true になる', () => {
-      const store = useAnswerStore()
-      const checked = store.selections.filter((s) => s.isChecked)
-      expect(checked).toHaveLength(1)
-      expect(checked[0]!.categoryId).toBe(1)
-    })
-  })
-
-  // ─── setUserName ──────────────────────────────────────────
-
-  describe('setUserName', () => {
-    it('userName が更新される', () => {
-      const store = useAnswerStore()
-      store.setUserName('山田太郎')
-      expect(store.userName).toBe('山田太郎')
-    })
-  })
-
-  // ─── setCategoryChecked ────────────────────────────────────
-
-  describe('setCategoryChecked', () => {
-    it('存在するカテゴリの isChecked が更新される', () => {
-      const store = useAnswerStore()
-      store.setCategoryChecked(2, true)
-      expect(store.selections.find((s) => s.categoryId === 2)?.isChecked).toBe(true)
-    })
-
-    it('存在しないカテゴリIDを指定しても何も起きない', () => {
-      const store = useAnswerStore()
-      const before = JSON.stringify(store.selections)
-      store.setCategoryChecked(999, true)
-      expect(JSON.stringify(store.selections)).toBe(before)
-    })
-
-    it('チェックを外すと、そのカテゴリの回答（isChecked/value）がリセットされる', () => {
-      const store = useAnswerStore()
-      store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 4 })
-
-      store.setCategoryChecked(1, false)
-
-      const answer = store.selections
-        .find((s) => s.categoryId === 1)!
-        .questions.find((q) => q.questionId === 1)!
-        .answers.find((a) => a.answerId === 1)!
-      expect(answer.isChecked).toBe(false)
-      expect(answer.value).toBeUndefined()
-    })
-
-    it('あるカテゴリのチェックを外しても、他カテゴリの回答は影響を受けない', () => {
-      const store = useAnswerStore()
-      store.setCategoryChecked(2, true)
-      store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 5 })
-
-      store.setCategoryChecked(2, false)
-
-      const answer = store.selections
-        .find((s) => s.categoryId === 1)!
-        .questions.find((q) => q.questionId === 1)!
-        .answers.find((a) => a.answerId === 1)!
-      expect(answer.isChecked).toBe(true)
-      expect(answer.value).toBe(5)
-    })
-  })
-
-  // ─── hasAnswers ────────────────────────────────────────────
-
-  describe('hasAnswers', () => {
-    it('初期状態では false', () => {
-      const store = useAnswerStore()
+      expect(store.selectedGroupIds).toEqual([])
+      expect(store.checkedItems).toEqual({})
+      expect(store.version).toBe('test-version')
       expect(store.hasAnswers).toBe(false)
     })
 
-    it('isChecked なカテゴリに回答があれば true', () => {
+    it('冪等キーは UUID（版4）の形', () => {
+      expect(useAnswerStore().idempotencyKey).toMatch(UUID_V4)
+    })
+  })
+
+  describe('itemKey', () => {
+    it('グループ・設問・項目の識別子をつなぐ', () => {
+      expect(itemKey('first', 2, 3)).toBe('first:2:3')
+    })
+  })
+
+  describe('setGroupSelected', () => {
+    it('選ぶと一覧に足し、外すと一覧から消す', () => {
       const store = useAnswerStore()
-      store.setAnswerSelection(1, 1, 1, { isChecked: true })
+
+      store.setGroupSelected('first', true)
+      store.setGroupSelected('second', true)
+      expect(store.selectedGroupIds).toEqual(['first', 'second'])
+
+      store.setGroupSelected('first', false)
+      expect(store.selectedGroupIds).toEqual(['second'])
+    })
+
+    it('外したグループの項目だけを消す', () => {
+      const store = useAnswerStore()
+      store.setGroupSelected('first', true)
+      store.setItemChecked(FIRST_ITEM, true)
+      store.setItemChecked(COMMON_ITEM, true)
+
+      store.setGroupSelected('first', false)
+
+      expect(store.checkedItems).toEqual({ [COMMON_ITEM]: null })
+    })
+
+    it('冪等キーを作り直す', () => {
+      const store = useAnswerStore()
+      const before = store.idempotencyKey
+
+      store.setGroupSelected('first', true)
+
+      expect(store.idempotencyKey).not.toBe(before)
+    })
+  })
+
+  describe('setItemChecked', () => {
+    it('チェックすると、評価が未選択（null）の項目として持つ', () => {
+      const store = useAnswerStore()
+
+      store.setItemChecked(COMMON_ITEM, true)
+
+      expect(store.checkedItems).toEqual({ [COMMON_ITEM]: null })
       expect(store.hasAnswers).toBe(true)
     })
 
-    it('（不整合データ対策）isChecked: false のカテゴリに isChecked な回答が残っていても false', () => {
+    it('チェック済みの項目をもう一度チェックしても、評価は残す', () => {
       const store = useAnswerStore()
-      const target = store.selections.find((s) => s.categoryId === 2)!
-      target.isChecked = false
-      target.questions.forEach((q) => {
-        q.answers.forEach((a) => {
-          a.isChecked = true
-        })
-      })
+      store.setItemChecked(COMMON_ITEM, true)
+      store.setItemValue(COMMON_ITEM, 3)
 
+      store.setItemChecked(COMMON_ITEM, true)
+
+      expect(store.checkedItems[COMMON_ITEM]).toBe(3)
+    })
+
+    it('チェックを外すと、その項目を消す', () => {
+      const store = useAnswerStore()
+      store.setItemChecked(COMMON_ITEM, true)
+
+      store.setItemChecked(COMMON_ITEM, false)
+
+      expect(store.checkedItems).toEqual({})
       expect(store.hasAnswers).toBe(false)
     })
-  })
 
-  // ─── setAnswerSelection ────────────────────────────────────
-
-  describe('setAnswerSelection', () => {
-    it('存在する回答の isChecked / value が更新される', () => {
+    it('冪等キーを作り直す', () => {
       const store = useAnswerStore()
-      store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 3 })
-      const answer = store.selections
-        .find((s) => s.categoryId === 1)!
-        .questions.find((q) => q.questionId === 1)!
-        .answers.find((a) => a.answerId === 1)!
-      expect(answer.isChecked).toBe(true)
-      expect(answer.value).toBe(3)
-    })
+      const before = store.idempotencyKey
 
-    it('存在しない answerId を指定しても何も起きない', () => {
-      const store = useAnswerStore()
-      const before = JSON.stringify(store.selections)
-      store.setAnswerSelection(1, 1, 999, { isChecked: true })
-      expect(JSON.stringify(store.selections)).toBe(before)
-    })
+      store.setItemChecked(COMMON_ITEM, true)
 
-    it('存在しない categoryId / questionId を指定しても何も起きない', () => {
-      const store = useAnswerStore()
-      const before = JSON.stringify(store.selections)
-      store.setAnswerSelection(999, 999, 1, { isChecked: true })
-      expect(JSON.stringify(store.selections)).toBe(before)
+      expect(store.idempotencyKey).not.toBe(before)
     })
   })
 
-  // ─── getSavedIdOrSave ───────────────────────────────────
-
-  describe('getSavedIdOrSave', () => {
-    it('未保存の場合は saveSheet を呼び、新しい ID を返す', async () => {
-      vi.mocked(apiUtils.saveSheet).mockResolvedValue('new-id')
+  describe('setItemValue', () => {
+    it('チェックした項目に評価を入れ、冪等キーを作り直す', () => {
       const store = useAnswerStore()
+      store.setItemChecked(COMMON_ITEM, true)
+      const before = store.idempotencyKey
 
-      const id = await store.getSavedIdOrSave()
+      store.setItemValue(COMMON_ITEM, 5)
 
-      expect(id).toBe('new-id')
-      expect(apiUtils.saveSheet).toHaveBeenCalledOnce()
-      expect(store.savedSheetId).toBe('new-id')
+      expect(store.checkedItems[COMMON_ITEM]).toBe(5)
+      expect(store.idempotencyKey).not.toBe(before)
     })
 
-    it('saveSheet が null を返す場合はエラーを throw する', async () => {
-      vi.mocked(apiUtils.saveSheet).mockResolvedValue(null)
+    it.each([0, 6, 2.5])('範囲の外の値（%s）は受け付けない', (value) => {
       const store = useAnswerStore()
+      store.setItemChecked(COMMON_ITEM, true)
+      const before = store.idempotencyKey
 
-      await expect(store.getSavedIdOrSave()).rejects.toThrow('保存に失敗しました')
+      store.setItemValue(COMMON_ITEM, value)
+
+      expect(store.checkedItems[COMMON_ITEM]).toBeNull()
+      expect(store.idempotencyKey).toBe(before)
     })
 
-    it('内容が同じで検証済みの場合は saveSheet を呼ばず既存 ID を返す', async () => {
-      vi.mocked(apiUtils.saveSheet).mockResolvedValue('existing-id')
+    it('チェックしていない項目には入れない', () => {
       const store = useAnswerStore()
 
-      await store.getSavedIdOrSave()
-      vi.mocked(apiUtils.saveSheet).mockClear()
+      store.setItemValue(COMMON_ITEM, 3)
 
-      const id = await store.getSavedIdOrSave()
-
-      expect(id).toBe('existing-id')
-      expect(apiUtils.saveSheet).not.toHaveBeenCalled()
+      expect(store.checkedItems).toEqual({})
     })
+  })
 
-    it('内容が同じだが未検証の場合は fetchSheet で存在確認する', async () => {
-      vi.mocked(apiUtils.saveSheet).mockResolvedValue('existing-id')
-      const firstStore = useAnswerStore()
-      await firstStore.getSavedIdOrSave()
-      const persisted = {
-        userName: firstStore.userName,
-        selections: firstStore.selections,
-        savedSheetId: firstStore.savedSheetId,
-        savedDataSnapshot: firstStore.savedDataSnapshot,
-      }
-
-      setActivePinia(createPinia())
+  describe('resetAll', () => {
+    it('名前を含めてすべて初期値に戻し、版を今の版にして、冪等キーを作り直す', () => {
       const store = useAnswerStore()
-      store.$patch(persisted)
+      store.setUserName('山田')
+      store.setGroupSelected('first', true)
+      store.setItemChecked(FIRST_ITEM, true)
+      store.version = 'old-version'
+      const before = store.idempotencyKey
 
-      vi.mocked(apiUtils.fetchSheet).mockResolvedValue({
-        status: 'success',
-        data: { userName: '', selections: [] },
-      })
-      vi.mocked(apiUtils.saveSheet).mockClear()
+      store.resetAll()
 
-      const id = await store.getSavedIdOrSave()
-
-      expect(apiUtils.fetchSheet).toHaveBeenCalledWith('existing-id')
-      expect(id).toBe('existing-id')
-      expect(apiUtils.saveSheet).not.toHaveBeenCalled()
-    })
-
-    const restoreUnverifiedStore = async () => {
-      vi.mocked(apiUtils.saveSheet).mockResolvedValue('existing-id')
-      const firstStore = useAnswerStore()
-      await firstStore.getSavedIdOrSave()
-      const persisted = {
-        userName: firstStore.userName,
-        selections: firstStore.selections,
-        savedSheetId: firstStore.savedSheetId,
-        savedDataSnapshot: firstStore.savedDataSnapshot,
-      }
-
-      setActivePinia(createPinia())
-      const store = useAnswerStore()
-      store.$patch(persisted)
-      vi.mocked(apiUtils.saveSheet).mockClear()
-      return store
-    }
-
-    it.each([[{ status: 'notfound' } as const], [{ status: 'expired', expiryDays: 5 } as const]])(
-      '存在確認の結果が %o の場合は再度 saveSheet が呼ばれる',
-      async (result) => {
-        const store = await restoreUnverifiedStore()
-        vi.mocked(apiUtils.fetchSheet).mockResolvedValue(result)
-        vi.mocked(apiUtils.saveSheet).mockResolvedValueOnce('re-saved-id')
-
-        const id = await store.getSavedIdOrSave()
-
-        expect(apiUtils.saveSheet).toHaveBeenCalledOnce()
-        expect(id).toBe('re-saved-id')
-      },
-    )
-
-    it('存在確認が通信エラー等で失敗した場合は、保存し直さずに既存 ID を返し、次回あらためて確認する', async () => {
-      const store = await restoreUnverifiedStore()
-      vi.mocked(apiUtils.fetchSheet).mockResolvedValue({ status: 'error' })
-
-      const id = await store.getSavedIdOrSave()
-
-      expect(id).toBe('existing-id')
-      expect(apiUtils.saveSheet).not.toHaveBeenCalled()
-
-      await store.getSavedIdOrSave()
-
-      expect(apiUtils.fetchSheet).toHaveBeenCalledTimes(2)
-    })
-
-    it('内容が変わっていれば savedSheetId があっても新規保存される', async () => {
-      vi.mocked(apiUtils.saveSheet).mockResolvedValueOnce('id-before-change')
-      const store = useAnswerStore()
-      await store.getSavedIdOrSave()
-
-      store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 5 })
-      vi.mocked(apiUtils.saveSheet).mockResolvedValueOnce('id-after-change')
-
-      const id = await store.getSavedIdOrSave()
-
-      expect(apiUtils.saveSheet).toHaveBeenCalledTimes(2)
-      expect(id).toBe('id-after-change')
-    })
-
-    it('未チェックの回答の値だけが変わった場合は、保存し直さずに既存 ID を返す', async () => {
-      vi.mocked(apiUtils.saveSheet).mockResolvedValueOnce('existing-id')
-      const store = useAnswerStore()
-      await store.getSavedIdOrSave()
-
-      // チェックして習熟度を付けた後でチェックを外すと、値だけが残る（AnswerItem.vue の挙動）
-      store.setAnswerSelection(1, 1, 1, { isChecked: true, value: 4 })
-      store.setAnswerSelection(1, 1, 1, { isChecked: false })
-
-      const id = await store.getSavedIdOrSave()
-
-      expect(apiUtils.saveSheet).toHaveBeenCalledOnce()
-      expect(id).toBe('existing-id')
-    })
-
-    it('保存中に重ねて呼ばれても saveSheet は1回だけ呼ばれ、同じ ID を返す', async () => {
-      let resolveSave!: (id: string) => void
-      vi.mocked(apiUtils.saveSheet).mockReturnValueOnce(
-        new Promise((resolve) => {
-          resolveSave = resolve
-        }),
-      )
-      const store = useAnswerStore()
-
-      const first = store.getSavedIdOrSave()
-      const second = store.getSavedIdOrSave()
-      resolveSave('new-id')
-
-      expect(await first).toBe('new-id')
-      expect(await second).toBe('new-id')
-      expect(apiUtils.saveSheet).toHaveBeenCalledOnce()
-    })
-
-    it('保存中に内容が変わった場合は、前の保存が終わってから1回だけ保存し直す', async () => {
-      let resolveSave!: (id: string) => void
-      vi.mocked(apiUtils.saveSheet)
-        .mockReturnValueOnce(
-          new Promise((resolve) => {
-            resolveSave = resolve
-          }),
-        )
-        .mockResolvedValueOnce('id-after-change')
-      const store = useAnswerStore()
-
-      const first = store.getSavedIdOrSave()
-      // 判定は前の呼び出しの完了を待ってから始まるため、1回目の保存が始まってから内容を変える
-      await vi.waitFor(() => expect(apiUtils.saveSheet).toHaveBeenCalledOnce())
-      store.setUserName('山田太郎')
-      const second = store.getSavedIdOrSave()
-      resolveSave('id-before-change')
-
-      expect(await first).toBe('id-before-change')
-      expect(await second).toBe('id-after-change')
-      expect(apiUtils.saveSheet).toHaveBeenCalledTimes(2)
-      expect(store.savedSheetId).toBe('id-after-change')
-    })
-
-    it('前の保存が失敗しても、次の呼び出しはあらためて保存を試みる', async () => {
-      vi.mocked(apiUtils.saveSheet)
-        .mockRejectedValueOnce(new Error('保存に失敗しました'))
-        .mockResolvedValueOnce('retry-id')
-      const store = useAnswerStore()
-
-      const first = store.getSavedIdOrSave()
-      const second = store.getSavedIdOrSave()
-
-      await expect(first).rejects.toThrow('保存に失敗しました')
-      expect(await second).toBe('retry-id')
-      expect(apiUtils.saveSheet).toHaveBeenCalledTimes(2)
+      expect(store.userName).toBe('')
+      expect(store.selectedGroupIds).toEqual([])
+      expect(store.checkedItems).toEqual({})
+      expect(store.version).toBe('test-version')
+      expect(store.idempotencyKey).not.toBe(before)
     })
   })
 })

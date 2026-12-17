@@ -20,6 +20,7 @@ export type Group = {
 
 export type Display = {
   appName: string
+  appIcon: string | null
   fileName: string
   scale: { name: string; levels: string[] }
   groupIcons: Record<string, string>
@@ -36,5 +37,6 @@ export type Definition = {
   version: string
   survey: { groups: Group[] }
   display: Display
+  icons: { app: string | null; groups: Record<string, string> }
   limits: Limits
 }

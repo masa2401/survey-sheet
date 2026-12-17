@@ -39,17 +39,15 @@ public class SheetService {
 
   private final SheetRepository repository;
   private final DefinitionService definitionService;
-  private final SaveRateLimiter rateLimiter;
   private final JsonMapper jsonMapper;
 
   @Getter
   private final int expiryDays;
 
-  public SheetService(SheetRepository repository, DefinitionService definitionService, SaveRateLimiter rateLimiter,
+  public SheetService(SheetRepository repository, DefinitionService definitionService,
       JsonMapper jsonMapper, @Value("${sheet.expiry-days:5}") String expiryDays) {
     this.repository = repository;
     this.definitionService = definitionService;
-    this.rateLimiter = rateLimiter;
     this.jsonMapper = jsonMapper;
     this.expiryDays = parseExpiryDays(expiryDays);
   }
@@ -64,7 +62,7 @@ public class SheetService {
   }
 
   @Transactional
-  public Sheet save(SaveSheetRequest request, String clientAddress) {
+  public Sheet save(SaveSheetRequest request) {
     Answer answer = assemble(request.version(), request.groups());
     checkUserName(request.userName());
     UUID key = request.idempotencyKey();
@@ -78,7 +76,6 @@ public class SheetService {
       repository.deleteSheet(existing.get().getId());
     }
 
-    rateLimiter.checkAndRecord(clientAddress);
     repository.insertIfAbsent(UUID.randomUUID(), key, request.userName(), jsonMapper.writeValueAsString(answer),
         now, now.plus(Duration.ofDays(expiryDays)));
     return sameOrConflict(repository.findByIdempotencyKey(key).orElseThrow(), request.userName(), answer);

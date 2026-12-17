@@ -25,7 +25,6 @@ public class GlobalExceptionHandler {
   private static final URI SHEET_EXPIRED = URI.create("/problems/sheet-expired");
   private static final URI SHEET_NOT_FOUND = URI.create("/problems/sheet-not-found");
   private static final URI PDF_NOT_READY = URI.create("/problems/pdf-not-ready");
-  private static final URI RATE_LIMITED = URI.create("/problems/rate-limited");
 
   @ExceptionHandler(VersionMismatchException.class)
   public ResponseEntity<ProblemDetail> handleVersionMismatch(VersionMismatchException e) {
@@ -52,17 +51,6 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(PdfNotReadyException.class)
   public ResponseEntity<ProblemDetail> handlePdfNotReady(PdfNotReadyException e) {
     return problem(HttpStatus.NOT_FOUND, PDF_NOT_READY, e.getMessage());
-  }
-
-  @ExceptionHandler(TooManyRequestsException.class)
-  public ResponseEntity<ProblemDetail> handleTooManyRequests(TooManyRequestsException e) {
-    ProblemDetail body = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
-    body.setType(RATE_LIMITED);
-    body.setProperty("retryAfterSeconds", e.getRetryAfterSeconds());
-    return ResponseEntity
-        .status(HttpStatus.TOO_MANY_REQUESTS)
-        .header("Retry-After", String.valueOf(e.getRetryAfterSeconds()))
-        .body(body);
   }
 
   @ExceptionHandler(InvalidRequestException.class)

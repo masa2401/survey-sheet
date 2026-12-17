@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 
-import { SquarePen } from '@lucide/vue'
-
+import SurveyIcon from '@/components/SurveyIcon.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useNavigation } from '@/composables/useNavigation'
 import { useTexts } from '@/composables/useTexts'
@@ -12,7 +11,9 @@ import { getDefinition } from '@/utils/definition'
 const route = useRoute()
 const { goToTop } = useNavigation()
 const t = useTexts()
-const appName = getDefinition()?.display.appName
+const definition = getDefinition()
+const appName = definition?.display.appName
+const appIcon = definition?.icons.app ?? null
 
 const handleTitleClick = () => {
   if (route.path !== ROUTES.TOP) {
@@ -41,9 +42,9 @@ const handleTitleClick = () => {
           "
           @click="handleTitleClick"
         >
-          <SquarePen
-            class="size-5 shrink-0 sm:size-6"
-            aria-hidden="true"
+          <SurveyIcon
+            :url="appIcon"
+            class="size-5 sm:size-6"
           />
           <span class="truncate">{{ appName }}</span>
         </button>
@@ -52,10 +53,6 @@ const handleTitleClick = () => {
           v-else
           class="inline-flex items-center gap-2 text-lg font-bold text-foreground sm:text-xl"
         >
-          <SquarePen
-            class="size-5 shrink-0 sm:size-6"
-            aria-hidden="true"
-          />
           <span class="truncate">{{ t.header.appName }}</span>
         </span>
       </h1>

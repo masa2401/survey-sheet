@@ -1,282 +1,128 @@
-import { computed, nextTick, ref } from 'vue'
+import { computed } from 'vue'
 
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { MergedCategory, StarLevel } from '@/types'
+import { itemKey, useAnswerStore } from '@/stores/useAnswerStore'
+import { testDefinition } from '@/testing/definition'
+import type { Group } from '@/types'
+import { getDefinition } from '@/utils/definition'
 
 import { useValidation } from './useValidation'
 
-const makeCategory = (overrides?: Partial<MergedCategory>): MergedCategory => ({
-  id: 1,
-  label: '共通',
-  key: 'common',
-  isChecked: true,
-  questions: [
-    {
-      id: 1,
-      title: 'テスト質問',
-      prompt: '当てはまるものを選択してください。',
-      answers: [{ id: 1, label: 'テスト回答', isChecked: false, value: undefined }],
-    },
-  ],
-  ...overrides,
-})
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
 
-type AnswerFixture = { id: number; label: string; isChecked: boolean; value?: StarLevel }
+const [COMMON, FIRST] = testDefinition.survey.groups as [Group, Group, Group]
 
-/** 1カテゴリ・1設問に任意の回答群を持たせたカテゴリを作る */
-const makeSingleQuestion = (answers: AnswerFixture[]): MergedCategory =>
-  makeCategory({
-    questions: [
-      { id: 1, title: 'テスト質問', prompt: '当てはまるものを選択してください。', answers },
-    ],
+const TOOL_A = itemKey('common', 1, 1)
+const TOOL_B = itemKey('common', 1, 2)
+const LANGUAGE_A = itemKey('first', 1, 1)
+
+const setup = (groups: Group[] = [COMMON, FIRST]) => {
+  const store = useAnswerStore()
+  const validation = useValidation(computed(() => groups))
+  return { store, ...validation }
+}
+
+describe('useValidation', () => {
+  beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
+    setActivePinia(createPinia())
   })
 
-describe('userSurveyValidation', () => {
-  it('初期状態ではエラーがない', () => {
-    const categories = ref([makeCategory()])
-    const { validationErrors } = useValidation(computed(() => categories.value))
-    expect(validationErrors.value).toHaveLength(0)
-  })
+  it('初期状態ではエラーが無く、送信もしていない', () => {
+    const { validationErrors, hasAttemptedSubmit, isSubmitDisabled } = setup()
 
-  it('初期状態では hasAttemptedSubmit が false', () => {
-    const categories = ref([makeCategory()])
-    const { hasAttemptedSubmit } = useValidation(computed(() => categories.value))
+    expect(validationErrors.value).toEqual([])
     expect(hasAttemptedSubmit.value).toBe(false)
-  })
-
-  it('validate を呼ぶと hasAttemptedSubmit が true になる', () => {
-    const categories = ref([makeCategory()])
-    const { validate, hasAttemptedSubmit } = useValidation(computed(() => categories.value))
-    validate()
-    expect(hasAttemptedSubmit.value).toBe(true)
-  })
-
-  it('チェックなしの回答はエラーにならない', () => {
-    const categories = ref([makeCategory()])
-    const { validate, validationErrors } = useValidation(computed(() => categories.value))
-
-    validate()
-    expect(validationErrors.value).toHaveLength(0)
-  })
-
-  it('チェックありで習熟度未選択はエラーになる', () => {
-    const categories = ref([
-      makeCategory({
-        questions: [
-          {
-            id: 1,
-            title: 'テスト質問',
-            prompt: '当てはまるものを選択してください。',
-            answers: [{ id: 1, label: 'テスト回答', isChecked: true, value: undefined }],
-          },
-        ],
-      }),
-    ])
-    const { validate, validationErrors } = useValidation(computed(() => categories.value))
-
-    validate()
-    expect(validationErrors.value).toHaveLength(1)
-    expect(validationErrors.value[0]!.categoryLabel).toBe('共通')
-  })
-
-  it('isChecked が false のカテゴリはバリデーション対象外', () => {
-    const categories = ref([
-      makeCategory({
-        isChecked: false,
-        questions: [
-          {
-            id: 1,
-            title: 'テスト質問',
-            prompt: '当てはまるものを選択してください。',
-            answers: [{ id: 1, label: 'テスト回答', isChecked: true, value: undefined }],
-          },
-        ],
-      }),
-    ])
-    const { validate, validationErrors } = useValidation(computed(() => categories.value))
-
-    validate()
-    expect(validationErrors.value).toHaveLength(0)
-  })
-
-  it('送信後に習熟度を選択するとエラーがリアルタイムで消える', async () => {
-    const categories = ref([
-      makeCategory({
-        questions: [
-          {
-            id: 1,
-            title: 'テスト質問',
-            prompt: '当てはまるものを選択してください。',
-            answers: [{ id: 1, label: 'テスト回答', isChecked: true, value: undefined }],
-          },
-        ],
-      }),
-    ])
-    const { validate, validationErrors } = useValidation(computed(() => categories.value))
-
-    validate()
-    expect(validationErrors.value).toHaveLength(1)
-
-    categories.value = [
-      makeCategory({
-        questions: [
-          {
-            id: 1,
-            title: 'テスト質問',
-            prompt: '当てはまるものを選択してください。',
-            answers: [{ id: 1, label: 'テスト回答', isChecked: true, value: 3 }],
-          },
-        ],
-      }),
-    ]
-    await nextTick()
-    expect(validationErrors.value).toHaveLength(0)
-  })
-
-  it('isSubmitDisabled は送信試行後にエラーがある場合のみ true になる', () => {
-    const categories = ref([
-      makeCategory({
-        questions: [
-          {
-            id: 1,
-            title: 'テスト質問',
-            prompt: '当てはまるものを選択してください。',
-            answers: [{ id: 1, label: 'テスト回答', isChecked: true, value: undefined }],
-          },
-        ],
-      }),
-    ])
-    const { validate, isSubmitDisabled } = useValidation(computed(() => categories.value))
-
     expect(isSubmitDisabled.value).toBe(false)
+  })
+
+  it('チェックして評価を選んだ項目だけなら、エラーにならない', () => {
+    const { store, validate, validationErrors } = setup()
+    store.setItemChecked(TOOL_A, true)
+    store.setItemValue(TOOL_A, 3)
+
+    expect(validate()).toBe(true)
+    expect(validationErrors.value).toEqual([])
+  })
+
+  it('チェックして評価が未選択の項目は、グループ名と設問の見出しつきでエラーにする', () => {
+    const { store, validate, validationErrors, hasAttemptedSubmit } = setup()
+    store.setItemChecked(TOOL_A, true)
+
+    expect(validate()).toBe(false)
+    expect(hasAttemptedSubmit.value).toBe(true)
+    expect(validationErrors.value).toEqual([{ groupLabel: '共通', questionTitle: 'ツール' }])
+  })
+
+  it('表示していないグループの項目は、確かめない', () => {
+    const { store, validate } = setup([COMMON])
+    store.setItemChecked(LANGUAGE_A, true)
+
+    expect(validate()).toBe(true)
+  })
+
+  it('送信後に評価を選ぶと、エラーがその場で消え、送信のボタンも押せるようになる', () => {
+    const { store, validate, validationErrors, isSubmitDisabled } = setup()
+    store.setItemChecked(TOOL_A, true)
     validate()
     expect(isSubmitDisabled.value).toBe(true)
-  })
 
-  // ─── 送信後にエラーが増えないこと ────────────────────────────────
+    store.setItemValue(TOOL_A, 4)
 
-  it('送信後に新しくチェックを入れてもエラーは増えない', async () => {
-    const categories = ref([
-      makeSingleQuestion([
-        { id: 1, label: '回答A', isChecked: true, value: undefined },
-        { id: 2, label: '回答B', isChecked: false, value: undefined },
-      ]),
-    ])
-    const { validate, validationErrors } = useValidation(computed(() => categories.value))
-
-    validate()
-    expect(validationErrors.value).toHaveLength(1)
-
-    categories.value = [
-      makeSingleQuestion([
-        { id: 1, label: '回答A', isChecked: true, value: undefined },
-        { id: 2, label: '回答B', isChecked: true, value: undefined },
-      ]),
-    ]
-    await nextTick()
-    expect(validationErrors.value).toHaveLength(1)
-  })
-
-  it('送信前にチェックを入れただけではエラーにならない', async () => {
-    const categories = ref([
-      makeSingleQuestion([{ id: 1, label: '回答A', isChecked: false, value: undefined }]),
-    ])
-    const { validationErrors, isSubmitDisabled } = useValidation(computed(() => categories.value))
-
-    categories.value = [
-      makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
-    ]
-    await nextTick()
-
-    expect(validationErrors.value).toHaveLength(0)
+    expect(validationErrors.value).toEqual([])
     expect(isSubmitDisabled.value).toBe(false)
   })
 
-  it('指摘済みの回答のチェックを外すとエラーが消え、入れ直すと再び現れる', async () => {
-    const categories = ref([
-      makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
-    ])
-    const { validate, validationErrors } = useValidation(computed(() => categories.value))
-
+  it('送信後に新しくチェックした項目は、次の送信までエラーに足さない', () => {
+    const { store, validate, validationErrors } = setup()
+    store.setItemChecked(TOOL_A, true)
     validate()
-    expect(validationErrors.value).toHaveLength(1)
 
-    categories.value = [
-      makeSingleQuestion([{ id: 1, label: '回答A', isChecked: false, value: undefined }]),
-    ]
-    await nextTick()
-    expect(validationErrors.value).toHaveLength(0)
+    store.setItemChecked(TOOL_B, true)
 
-    categories.value = [
-      makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
-    ]
-    await nextTick()
     expect(validationErrors.value).toHaveLength(1)
   })
 
-  // ─── flaggedAnswerIdsOf ──────────────────────────────────────
+  it('指摘した項目のチェックを外すとエラーが消え、入れ直すと再び出る', () => {
+    const { store, validate, validationErrors } = setup()
+    store.setItemChecked(TOOL_A, true)
+    validate()
 
-  it('送信前は flaggedAnswerIdsOf が空配列を返す', () => {
-    const categories = ref([
-      makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
-    ])
-    const { flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
+    store.setItemChecked(TOOL_A, false)
+    expect(validationErrors.value).toEqual([])
 
-    expect(flaggedAnswerIdsOf(1, 1)).toEqual([])
+    store.setItemChecked(TOOL_A, true)
+    expect(validationErrors.value).toHaveLength(1)
   })
 
-  it('flaggedAnswerIdsOf は送信時に未完成だった回答IDだけを返す', () => {
-    const categories = ref([
-      makeSingleQuestion([
-        { id: 1, label: '回答A', isChecked: true, value: undefined },
-        { id: 2, label: '回答B', isChecked: true, value: 3 },
-        { id: 3, label: '回答C', isChecked: false, value: undefined },
-      ]),
-    ])
-    const { validate, flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
+  describe('getInvalidItemIds', () => {
+    it('送信前は空', () => {
+      const { store, getInvalidItemIds } = setup()
+      store.setItemChecked(TOOL_A, true)
 
-    validate()
-    expect(flaggedAnswerIdsOf(1, 1)).toEqual([1])
-  })
+      expect(getInvalidItemIds('common', 1)).toEqual([])
+    })
 
-  it('flaggedAnswerIdsOf は指定した設問以外の回答IDを混ぜない', () => {
-    const categories = ref([
-      makeCategory({
-        questions: [
-          {
-            id: 1,
-            title: '質問1',
-            prompt: '当てはまるものを選択してください。',
-            answers: [{ id: 1, label: '回答A', isChecked: true, value: undefined }],
-          },
-          {
-            id: 2,
-            title: '質問2',
-            prompt: '当てはまるものを選択してください。',
-            answers: [{ id: 1, label: '回答B', isChecked: true, value: undefined }],
-          },
-        ],
-      }),
-    ])
-    const { validate, flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
+    it('送信時に未完成だった項目の番号を、指定した設問の分だけ返す', () => {
+      const { store, validate, getInvalidItemIds } = setup()
+      store.setItemChecked(TOOL_B, true)
+      store.setItemChecked(LANGUAGE_A, true)
+      validate()
 
-    validate()
-    expect(flaggedAnswerIdsOf(1, 1)).toEqual([1])
-    expect(flaggedAnswerIdsOf(1, 2)).toEqual([1])
-    expect(flaggedAnswerIdsOf(2, 1)).toEqual([])
-  })
+      expect(getInvalidItemIds('common', 1)).toEqual([2])
+      expect(getInvalidItemIds('first', 1)).toEqual([1])
+    })
 
-  it('flaggedAnswerIdsOf は習熟度を選択した後もIDを返し続ける', async () => {
-    const categories = ref([
-      makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: undefined }]),
-    ])
-    const { validate, flaggedAnswerIdsOf } = useValidation(computed(() => categories.value))
+    it('評価を選んだ後も、指摘した番号を返し続ける', () => {
+      const { store, validate, getInvalidItemIds } = setup()
+      store.setItemChecked(TOOL_A, true)
+      validate()
 
-    validate()
-    categories.value = [makeSingleQuestion([{ id: 1, label: '回答A', isChecked: true, value: 3 }])]
-    await nextTick()
+      store.setItemValue(TOOL_A, 2)
 
-    expect(flaggedAnswerIdsOf(1, 1)).toEqual([1])
+      expect(getInvalidItemIds('common', 1)).toEqual([1])
+    })
   })
 })

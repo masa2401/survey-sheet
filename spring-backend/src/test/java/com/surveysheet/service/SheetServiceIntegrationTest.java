@@ -34,7 +34,6 @@ import com.surveysheet.exception.IdempotencyKeyConflictException;
 import com.surveysheet.exception.InvalidRequestException;
 import com.surveysheet.exception.SheetExpiredException;
 import com.surveysheet.exception.SheetNotFoundException;
-import com.surveysheet.exception.TooManyRequestsException;
 import com.surveysheet.exception.VersionMismatchException;
 import com.surveysheet.service.definition.Definition;
 import com.surveysheet.service.sheet.SheetCsv;
@@ -43,8 +42,7 @@ import com.surveysheet.service.sheet.SheetCsv;
 @SpringBootTest(properties = {
     "survey.dir=../surveys/skill-sheet",
     "app.public-url=http://localhost:5173",
-    "app.gotenberg-url=http://gotenberg:3000",
-    "sheet.rate-limit.max-sheets=1" })
+    "app.gotenberg-url=http://gotenberg:3000" })
 @Import(TestcontainersConfiguration.class)
 class SheetServiceIntegrationTest {
 
@@ -56,11 +54,6 @@ class SheetServiceIntegrationTest {
 
   @Autowired
   private DataSource dataSource;
-
-  // 回数制限の記録はテストの間で共有されるため、テストごとに別のアドレスで数える
-  private static String newAddress() {
-    return UUID.randomUUID().toString();
-  }
 
   private SaveSheetRequest request(UUID key, String userName, int value) {
     Definition definition = definitionService.getDefinition();
@@ -74,7 +67,7 @@ class SheetServiceIntegrationTest {
   void savesAndReadsAnswer() {
     Definition.Group group = definitionService.getDefinition().survey().groups().getFirst();
 
-    Sheet saved = service.save(request(UUID.randomUUID(), "山田", 4), newAddress());
+    Sheet saved = service.save(request(UUID.randomUUID(), "山田", 4));
     Sheet found = service.findActiveSheet(saved.getId());
 
     assertThat(found.getUserName()).isEqualTo("山田");
@@ -85,37 +78,25 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("同じ冪等キーで同じ中身なら、新しく保存せずに同じシートを返し、回数制限でも数えない")
+  @DisplayName("同じ冪等キーで同じ中身なら、新しく保存せずに同じシートを返す")
   void returnsSameSheetForSameKey() throws SQLException {
     UUID key = UUID.randomUUID();
-    String address = newAddress();
-
-    Sheet first = service.save(request(key, "山田", 4), address);
-    Sheet second = service.save(request(key, "山田", 4), address);
+    Sheet first = service.save(request(key, "山田", 4));
+    Sheet second = service.save(request(key, "山田", 4));
 
     assertThat(second.getId()).isEqualTo(first.getId());
     assertThat(countRows(key)).isEqualTo(1);
   }
 
   @Test
-  @DisplayName("回数制限は、新しい行を作ったときだけ数える")
-  void countsOnlyNewSheets() {
-    String address = newAddress();
-    service.save(request(UUID.randomUUID(), "山田", 4), address);
-
-    assertThatThrownBy(() -> service.save(request(UUID.randomUUID(), "山田", 4), address))
-        .isInstanceOf(TooManyRequestsException.class);
-  }
-
-  @Test
   @DisplayName("同じ冪等キーで名前か回答が違えば、断る")
   void rejectsDifferentContentForSameKey() {
     UUID key = UUID.randomUUID();
-    service.save(request(key, "山田", 4), newAddress());
+    service.save(request(key, "山田", 4));
 
-    assertThatThrownBy(() -> service.save(request(key, "佐藤", 4), newAddress()))
+    assertThatThrownBy(() -> service.save(request(key, "佐藤", 4)))
         .isInstanceOf(IdempotencyKeyConflictException.class);
-    assertThatThrownBy(() -> service.save(request(key, "山田", 5), newAddress()))
+    assertThatThrownBy(() -> service.save(request(key, "山田", 5)))
         .isInstanceOf(IdempotencyKeyConflictException.class);
   }
 
@@ -123,10 +104,10 @@ class SheetServiceIntegrationTest {
   @DisplayName("同じ冪等キーの期限切れの行が残っていれば、消してから新しく保存する")
   void replacesExpiredSheetWithSameKey() throws SQLException {
     UUID key = UUID.randomUUID();
-    Sheet expired = service.save(request(key, "山田", 4), newAddress());
+    Sheet expired = service.save(request(key, "山田", 4));
     expire(expired.getId());
 
-    Sheet saved = service.save(request(key, "佐藤", 2), newAddress());
+    Sheet saved = service.save(request(key, "佐藤", 2));
 
     assertThat(saved.getId()).isNotEqualTo(expired.getId());
     assertThat(saved.getUserName()).isEqualTo("佐藤");
@@ -142,11 +123,11 @@ class SheetServiceIntegrationTest {
       List<Future<Sheet>> results = List.of(
           executor.submit(() -> {
             start.await();
-            return service.save(request(key, "山田", 4), newAddress());
+            return service.save(request(key, "山田", 4));
           }),
           executor.submit(() -> {
             start.await();
-            return service.save(request(key, "山田", 4), newAddress());
+            return service.save(request(key, "山田", 4));
           }));
       start.countDown();
 
@@ -161,7 +142,7 @@ class SheetServiceIntegrationTest {
     SaveSheetRequest current = request(UUID.randomUUID(), "山田", 4);
     SaveSheetRequest old = new SaveSheetRequest(current.idempotencyKey(), "old", "山田", current.groups());
 
-    assertThatThrownBy(() -> service.save(old, newAddress()))
+    assertThatThrownBy(() -> service.save(old))
         .isInstanceOf(VersionMismatchException.class);
   }
 
@@ -170,8 +151,8 @@ class SheetServiceIntegrationTest {
   void checksUserNameLength() {
     String twenty = "😀".repeat(10);
 
-    assertThat(service.save(request(UUID.randomUUID(), twenty, 4), newAddress()).getUserName()).isEqualTo(twenty);
-    assertThatThrownBy(() -> service.save(request(UUID.randomUUID(), twenty + "a", 4), newAddress()))
+    assertThat(service.save(request(UUID.randomUUID(), twenty, 4)).getUserName()).isEqualTo(twenty);
+    assertThatThrownBy(() -> service.save(request(UUID.randomUUID(), twenty + "a", 4)))
         .isInstanceOf(InvalidRequestException.class)
         .hasMessage("名前が 21 文字あります。20 文字までにしてください。");
   }
@@ -186,7 +167,7 @@ class SheetServiceIntegrationTest {
   @Test
   @DisplayName("期限切れのシートは、今の設定の期限の日数を添えて断る")
   void throwsWhenExpired() throws SQLException {
-    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4), newAddress());
+    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4));
     expire(sheet.getId());
 
     assertThatThrownBy(() -> service.findActiveSheet(sheet.getId()))
@@ -198,7 +179,7 @@ class SheetServiceIntegrationTest {
   void buildsCsvFromSavedSheet() {
     Definition definition = definitionService.getDefinition();
     Definition.Question question = definition.survey().groups().getFirst().questions().getFirst();
-    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4), newAddress());
+    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4));
 
     SheetCsv csv = service.csv(sheet.getId());
 
@@ -212,7 +193,7 @@ class SheetServiceIntegrationTest {
   @Test
   @DisplayName("期限切れのシートの CSV は作らない")
   void rejectsCsvWhenExpired() throws SQLException {
-    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4), newAddress());
+    Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4));
     expire(sheet.getId());
 
     assertThatThrownBy(() -> service.csv(sheet.getId()))
@@ -224,8 +205,8 @@ class SheetServiceIntegrationTest {
   void deletesExpiredSheets() throws SQLException {
     UUID expiredKey = UUID.randomUUID();
     UUID activeKey = UUID.randomUUID();
-    expire(service.save(request(expiredKey, "山田", 4), newAddress()).getId());
-    service.save(request(activeKey, "山田", 4), newAddress());
+    expire(service.save(request(expiredKey, "山田", 4)).getId());
+    service.save(request(activeKey, "山田", 4));
 
     service.deleteExpiredSheets();
 

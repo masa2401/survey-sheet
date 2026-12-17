@@ -2,124 +2,100 @@ import { computed, ref } from 'vue'
 
 import { defineStore } from 'pinia'
 
-import type { AnswerSelection, CategorySelection, SurveyState } from '@/types'
-import { fetchSheet, saveSheet } from '@/utils/api'
-import { toSheetDto } from '@/utils/sheetMapper'
-import { buildInitialSelections, buildQuestionsForCategory } from '@/utils/surveyState'
+import { getDefinition } from '@/utils/definition'
+
+// crypto.randomUUID() は HTTPS か localhost でしか使えないため、getRandomValues から UUID（版4）を作る
+const createIdempotencyKey = (): string => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+export const itemKey = (groupId: string, questionId: number, itemId: number): string =>
+  `${groupId}:${questionId}:${itemId}`
 
 export const useAnswerStore = defineStore(
-  'survey',
+  'answer',
   () => {
     // ─── State ─────────────────────────────────────────────────────
 
     const userName = ref<string>('')
-    const selections = ref<CategorySelection[]>(buildInitialSelections())
-
-    const savedSheetId = ref<string | null>(null)
-    const savedDataSnapshot = ref<string>('')
-    const isIdVerified = ref<boolean>(false)
+    /** TOP で選んだグループ。全員が回答するグループは持たない */
+    const selectedGroupIds = ref<string[]>([])
+    /** チェックした項目と評価。評価が未選択なら null */
+    const checkedItems = ref<Record<string, number | null>>({})
+    const version = ref<string>(getDefinition()?.version ?? '')
+    const idempotencyKey = ref<string>(createIdempotencyKey())
 
     // ─── Getters ───────────────────────────────────────────────────
 
-    const surveyState = computed<SurveyState>(() => ({
-      userName: userName.value,
-      selections: selections.value,
-    }))
-
-    const hasAnswers = computed<boolean>(() =>
-      selections.value
-        .filter((cat) => cat.isChecked)
-        .some((cat) => cat.questions.some((q) => q.answers.some((a) => a.isChecked))),
-    )
+    const hasAnswers = computed<boolean>(() => Object.keys(checkedItems.value).length > 0)
 
     // ─── Actions ───────────────────────────────────────────────────
+
+    const renewIdempotencyKey = (): void => {
+      idempotencyKey.value = createIdempotencyKey()
+    }
 
     const setUserName = (name: string): void => {
       userName.value = name
     }
 
-    const setCategoryChecked = (categoryId: number, checked: boolean): void => {
-      const sel = selections.value.find((s) => s.categoryId === categoryId)
-      if (!sel) return
-      sel.isChecked = checked
-      if (!checked) {
-        sel.questions = buildQuestionsForCategory(categoryId)
+    const keepItems = (keep: (key: string) => boolean): void => {
+      checkedItems.value = Object.fromEntries(
+        Object.entries(checkedItems.value).filter(([key]) => keep(key)),
+      )
+    }
+
+    const setGroupSelected = (groupId: string, selected: boolean): void => {
+      const others = selectedGroupIds.value.filter((id) => id !== groupId)
+      selectedGroupIds.value = selected ? [...others, groupId] : others
+      if (!selected) {
+        keepItems((key) => !key.startsWith(`${groupId}:`))
       }
+      renewIdempotencyKey()
     }
 
-    const setAnswerSelection = (
-      categoryId: number,
-      questionId: number,
-      answerId: number,
-      patch: Partial<Pick<AnswerSelection, 'isChecked' | 'value'>>,
-    ): void => {
-      const aSel = selections.value
-        .find((s) => s.categoryId === categoryId)
-        ?.questions.find((q) => q.questionId === questionId)
-        ?.answers.find((a) => a.answerId === answerId)
-      if (aSel) Object.assign(aSel, patch)
-    }
-
-    /** 実行中の getSavedIdOrSave の完了を待つための Promise。ページ内の実行状態なので永続化・公開しない */
-    let pendingSave: Promise<unknown> = Promise.resolve()
-
-    const resolveSavedId = async (): Promise<string> => {
-      const currentSnapshot = JSON.stringify(toSheetDto(surveyState.value))
-
-      if (savedSheetId.value && savedDataSnapshot.value === currentSnapshot) {
-        if (isIdVerified.value) {
-          return savedSheetId.value
-        }
-        const result = await fetchSheet(savedSheetId.value)
-        if (result.status === 'success') {
-          isIdVerified.value = true
-          return savedSheetId.value
-        }
-        // 通信エラーや5xxは、シートが無いのではなく確認できなかっただけなので、作り直さずに既存IDを使う。
-        // 検証済みにはしないため、次の呼び出しであらためて確認する
-        if (result.status === 'error') {
-          return savedSheetId.value
-        }
-        // 期限切れ（410）・未存在（404）の場合だけ、保存し直す
-        savedSheetId.value = null
-        savedDataSnapshot.value = ''
+    const setItemChecked = (key: string, checked: boolean): void => {
+      if (checked) {
+        checkedItems.value = { ...checkedItems.value, [key]: checkedItems.value[key] ?? null }
+      } else {
+        keepItems((k) => k !== key)
       }
-
-      const id = await saveSheet(surveyState.value)
-      if (!id) throw new Error('保存に失敗しました')
-      savedSheetId.value = id
-      savedDataSnapshot.value = currentSnapshot
-      isIdVerified.value = true
-      return id
+      renewIdempotencyKey()
     }
 
-    /**
-     * 名前確定時の先行保存と共有メニューの操作が重なっても二重に保存しないよう、
-     * 前の呼び出しが終わってから判定する。前の呼び出しが失敗しても、次の呼び出しは実行する
-     */
-    const getSavedIdOrSave = (): Promise<string> => {
-      const run = pendingSave.then(resolveSavedId)
-      pendingSave = run.catch(() => undefined)
-      return run
+    const setItemValue = (key: string, value: number): void => {
+      const levelCount = getDefinition()?.display.scale.levels.length ?? 0
+      const inRange = Number.isInteger(value) && value >= 1 && value <= levelCount
+      if (!inRange || !(key in checkedItems.value)) return
+      checkedItems.value = { ...checkedItems.value, [key]: value }
+      renewIdempotencyKey()
+    }
+
+    const resetAll = (): void => {
+      userName.value = ''
+      selectedGroupIds.value = []
+      checkedItems.value = {}
+      version.value = getDefinition()?.version ?? ''
+      renewIdempotencyKey()
     }
 
     return {
       userName,
-      selections,
-      surveyState,
+      selectedGroupIds,
+      checkedItems,
+      version,
+      idempotencyKey,
       hasAnswers,
-      savedSheetId,
-      savedDataSnapshot,
       setUserName,
-      setCategoryChecked,
-      setAnswerSelection,
-      getSavedIdOrSave,
+      setGroupSelected,
+      setItemChecked,
+      setItemValue,
+      resetAll,
     }
   },
-  {
-    persist: {
-      // isIdVerified は含めない。再読み込み後に一度だけ保存済み ID の存在を確認させるため
-      pick: ['userName', 'selections', 'savedSheetId', 'savedDataSnapshot'],
-    },
-  },
+  { persist: true },
 )

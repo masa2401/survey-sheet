@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { LEVEL_LABELS } from '@/utils/constants'
+import { useTexts } from '@/composables/useTexts'
+import { getDefinition } from '@/utils/definition'
+
+const t = useTexts()
+const levels = getDefinition()!.display.scale.levels
+
+const stars = (level: number): string => '★'.repeat(level) + '☆'.repeat(levels.length - level)
 </script>
 
 <template>
@@ -7,10 +13,10 @@ import { LEVEL_LABELS } from '@/utils/constants'
     class="mx-auto grid w-fit gap-1 text-sm text-muted-foreground md:grid-flow-col md:grid-rows-3 md:gap-x-8 print:grid-flow-col print:grid-rows-3 print:gap-x-8"
   >
     <li
-      v-for="level in LEVEL_LABELS"
-      :key="level.stars"
+      v-for="(description, index) in levels"
+      :key="index"
     >
-      {{ level.stars }}： {{ level.text }}
+      {{ t.scaleGuide.level(stars(index + 1), description) }}
     </li>
   </ul>
 </template>

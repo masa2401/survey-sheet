@@ -3,20 +3,25 @@ import type { LocationQuery, RouteLocationNormalized } from 'vue-router'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useAnswerStore } from '@/stores/useAnswerStore'
+import { itemKey, useAnswerStore } from '@/stores/useAnswerStore'
 import { testDefinition } from '@/testing/definition'
 import { ROUTES } from '@/utils/constants'
 import { getDefinition } from '@/utils/definition'
 import { encodeSurveyState } from '@/utils/shareUtils'
+import { wasReset } from '@/utils/versionCheck'
 
-import router, { requiresAnswersGuard } from './index'
+import router, { requiresAnswersGuard, versionResetGuard, visibleGroupsGuard } from './index'
 
 vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
+vi.mock('@/utils/versionCheck', () => ({ wasReset: vi.fn() }))
+
+const ANSWERED_ITEM = itemKey('common', 1, 1)
 
 describe('router', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.mocked(getDefinition).mockReturnValue(testDefinition)
+    vi.mocked(wasReset).mockReturnValue(false)
   })
 
   it('/top, /survey, /result, 未定義パスへそれぞれ遷移できる', async () => {
@@ -27,7 +32,7 @@ describe('router', () => {
     expect(router.currentRoute.value.name).toBe('survey')
 
     const store = useAnswerStore()
-    store.setAnswerSelection(1, 1, 1, { isChecked: true })
+    store.setItemChecked(ANSWERED_ITEM, true)
     await router.push(ROUTES.RESULT)
     expect(router.currentRoute.value.name).toBe('result')
 
@@ -91,7 +96,7 @@ describe('requiresAnserGuard', () => {
 
   it('回答が1件以上ある状態では、/result にそのまま遷移できる', () => {
     const store = useAnswerStore()
-    store.setAnswerSelection(1, 1, 1, { isChecked: true })
+    store.setItemChecked(ANSWERED_ITEM, true)
     const next = vi.fn()
 
     requiresAnswersGuard(buildTo(true), {} as RouteLocationNormalized, next)
@@ -139,5 +144,119 @@ describe('requiresAnserGuard', () => {
     }
 
     expect(next).toHaveBeenCalledWith(ROUTES.TOP)
+  })
+})
+
+describe('versionResetGuard', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
+    vi.mocked(wasReset).mockReturnValue(true)
+  })
+
+  const buildTo = (path: string, query: LocationQuery = {}): RouteLocationNormalized =>
+    ({ path, query, meta: {} }) as unknown as RouteLocationNormalized
+
+  it.each([ROUTES.SURVEY, ROUTES.RESULT, '/no-such-path'])(
+    '版が変わって戻したときは、%s を開いても TOP へ移す',
+    (path) => {
+      const next = vi.fn()
+
+      versionResetGuard(buildTo(path), {} as RouteLocationNormalized, next)
+
+      expect(next).toHaveBeenCalledWith(ROUTES.TOP)
+    },
+  )
+
+  it('版が変わって戻したときも、TOP はそのまま開く', () => {
+    const next = vi.fn()
+
+    versionResetGuard(buildTo(ROUTES.TOP), {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('版が変わって戻したときも、共有ビュー（id=）はそのまま開く', () => {
+    const next = vi.fn()
+
+    versionResetGuard(
+      buildTo(ROUTES.RESULT, { id: 'shared-id' }),
+      {} as RouteLocationNormalized,
+      next,
+    )
+
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('戻していなければ、どの画面もそのまま開く', () => {
+    vi.mocked(wasReset).mockReturnValue(false)
+    const next = vi.fn()
+
+    versionResetGuard(buildTo(ROUTES.SURVEY), {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('定義の読み込みに失敗したときは、URL を変えない', () => {
+    vi.mocked(getDefinition).mockReturnValue(null)
+    const next = vi.fn()
+
+    versionResetGuard(buildTo(ROUTES.SURVEY), {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith()
+  })
+})
+
+describe('visibleGroupsGuard', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
+  })
+
+  const toSurvey = {
+    path: ROUTES.SURVEY,
+    query: {},
+    meta: { requiresGroups: true },
+  } as unknown as RouteLocationNormalized
+
+  const withoutAlwaysShownGroups = {
+    ...testDefinition,
+    survey: { groups: testDefinition.survey.groups.filter((group) => group.selectable) },
+  }
+
+  it('全員が回答するグループがあれば、回答ページを開く', () => {
+    const next = vi.fn()
+
+    visibleGroupsGuard(toSurvey, {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('全員が回答するグループが無く、何も選んでいなければ、TOP へ移す', () => {
+    vi.mocked(getDefinition).mockReturnValue(withoutAlwaysShownGroups)
+    const next = vi.fn()
+
+    visibleGroupsGuard(toSurvey, {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith(ROUTES.TOP)
+  })
+
+  it('全員が回答するグループが無くても、選んだグループがあれば、回答ページを開く', () => {
+    vi.mocked(getDefinition).mockReturnValue(withoutAlwaysShownGroups)
+    useAnswerStore().setGroupSelected('first', true)
+    const next = vi.fn()
+
+    visibleGroupsGuard(toSurvey, {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('定義の読み込みに失敗したときは、URL を変えない', () => {
+    vi.mocked(getDefinition).mockReturnValue(null)
+    const next = vi.fn()
+
+    visibleGroupsGuard(toSurvey, {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith()
   })
 })

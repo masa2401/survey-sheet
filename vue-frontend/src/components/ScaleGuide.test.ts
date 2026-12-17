@@ -1,21 +1,27 @@
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LEVEL_LABELS } from '@/utils/constants'
+import { testDefinition } from '@/testing/definition'
+import { getDefinition } from '@/utils/definition'
 
 import ScaleGuide from './ScaleGuide.vue'
 
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
+
 describe('ScaleGuide', () => {
-  it('習熟度の段階の数だけ項目が表示される', () => {
-    render(ScaleGuide)
-    expect(screen.getAllByRole('listitem')).toHaveLength(LEVEL_LABELS.length)
+  beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
   })
 
-  it('各項目に星と説明が表示される', () => {
+  it('尺度の段階ごとに、星と段階の説明を出す', () => {
     render(ScaleGuide)
-    const items = screen.getAllByRole('listitem')
-    LEVEL_LABELS.forEach((level, i) => {
-      expect(items[i]).toHaveTextContent(`${level.stars}： ${level.text}`)
-    })
+
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent?.trim())).toEqual([
+      '★☆☆☆☆： 低い',
+      '★★☆☆☆： やや低い',
+      '★★★☆☆： ふつう',
+      '★★★★☆： やや高い',
+      '★★★★★： 高い',
+    ])
   })
 })

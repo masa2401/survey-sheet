@@ -4,10 +4,8 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.hasKey;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,13 +24,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import com.surveysheet.config.TrustedProxiesConfig;
 import com.surveysheet.dto.request.SaveSheetRequest;
 import com.surveysheet.entity.Sheet;
 import com.surveysheet.exception.IdempotencyKeyConflictException;
@@ -40,7 +36,6 @@ import com.surveysheet.exception.InvalidRequestException;
 import com.surveysheet.exception.PdfNotReadyException;
 import com.surveysheet.exception.SheetExpiredException;
 import com.surveysheet.exception.SheetNotFoundException;
-import com.surveysheet.exception.TooManyRequestsException;
 import com.surveysheet.exception.VersionMismatchException;
 import com.surveysheet.service.SheetPdfService;
 import com.surveysheet.service.SheetService;
@@ -48,9 +43,7 @@ import com.surveysheet.service.SheetUrls;
 import com.surveysheet.service.sheet.Answer;
 import com.surveysheet.service.sheet.SheetCsv;
 
-// MockMvc の接続元は 127.0.0.1。信頼するプロキシにして、X-Forwarded-For の読み方を確かめる
-@WebMvcTest(controllers = SheetController.class, properties = "app.trusted-proxies=127.0.0.1")
-@Import(TrustedProxiesConfig.class)
+@WebMvcTest(controllers = SheetController.class)
 class SheetControllerTest {
 
   private static final UUID ID = UUID.fromString("0b6f3c1e-8a52-4d0e-9c1a-2f4b7d9e6a31");
@@ -108,7 +101,7 @@ class SheetControllerTest {
   @DisplayName("URL 共有：保存したシートの ID と共有 URL を返す")
   void share() throws Exception {
     Sheet sheet = sheet();
-    when(service.save(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
+    when(service.save(any(SaveSheetRequest.class))).thenReturn(sheet);
     when(urls.share(ID)).thenReturn("http://localhost:5173/#/result?id=" + ID);
 
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY))
@@ -118,22 +111,10 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("URL 共有：接続元が信頼するプロキシなら、X-Forwarded-For の右から利用者のアドレスを読む")
-  void shareResolvesClientAddress() throws Exception {
-    Sheet sheet = sheet();
-    when(service.save(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
-
-    mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY).header("X-Forwarded-For", "1.1.1.1, 203.0.113.5"))
-        .andExpect(status().isOk());
-
-    verify(service).save(any(SaveSheetRequest.class), eq("203.0.113.5"));
-  }
-
-  @Test
   @DisplayName("CSV：保存したシートの ID と、ダウンロードの URL を返す")
   void csv() throws Exception {
     Sheet sheet = sheet();
-    when(service.save(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
+    when(service.save(any(SaveSheetRequest.class))).thenReturn(sheet);
     when(urls.csvDownload(ID)).thenReturn("http://localhost:8080/api/sheets/" + ID + "/csv");
 
     mockMvc.perform(postJson("/api/sheets/csv", SAVE_BODY))
@@ -170,7 +151,7 @@ class SheetControllerTest {
   @DisplayName("PDF 生成：保存したシートの ID と、ダウンロードの URL を 202 で返す")
   void pdf() throws Exception {
     Sheet sheet = sheet();
-    when(pdfService.request(any(SaveSheetRequest.class), anyString())).thenReturn(sheet);
+    when(pdfService.request(any(SaveSheetRequest.class))).thenReturn(sheet);
     when(urls.pdfDownload(ID)).thenReturn("http://localhost:8080/api/sheets/" + ID + "/pdf");
 
     mockMvc.perform(postJson("/api/sheets/pdf", SAVE_BODY))
@@ -268,7 +249,7 @@ class SheetControllerTest {
   @Test
   @DisplayName("同じ冪等キーで中身が違えば 422。type は idempotency-key-conflict")
   void idempotencyKeyConflict() throws Exception {
-    when(service.save(any(SaveSheetRequest.class), anyString())).thenThrow(new IdempotencyKeyConflictException("違う"));
+    when(service.save(any(SaveSheetRequest.class))).thenThrow(new IdempotencyKeyConflictException("違う"));
 
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY))
         .andExpect(status().isUnprocessableContent())
@@ -276,21 +257,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("回数制限に掛かれば 429。type は rate-limited で、待つ秒数を添える")
-  void rateLimited() throws Exception {
-    when(service.save(any(SaveSheetRequest.class), anyString())).thenThrow(new TooManyRequestsException("多い", 60));
-
-    mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY))
-        .andExpect(status().isTooManyRequests())
-        .andExpect(header().string("Retry-After", "60"))
-        .andExpect(jsonPath("$.type").value("/problems/rate-limited"))
-        .andExpect(jsonPath("$.retryAfterSeconds").value(60));
-  }
-
-  @Test
   @DisplayName("定義との照合や名前の規則に合わなければ 400。type は about:blank（キーを書かない）")
   void invalidRequest() throws Exception {
-    when(service.save(any(SaveSheetRequest.class), anyString())).thenThrow(new InvalidRequestException("合わない"));
+    when(service.save(any(SaveSheetRequest.class))).thenThrow(new InvalidRequestException("合わない"));
 
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY))
         .andExpect(status().isBadRequest())

@@ -58,8 +58,8 @@ public class SheetPdfService {
   }
 
   /** トランザクションの外から保存を呼ぶので、生成の依頼は保存のコミットの後になる */
-  public Sheet request(SaveSheetRequest request, String clientAddress) {
-    Sheet sheet = sheetService.save(request, clientAddress);
+  public Sheet request(SaveSheetRequest request) {
+    Sheet sheet = sheetService.save(request);
     startGeneration(sheet.getId());
     return sheet;
   }

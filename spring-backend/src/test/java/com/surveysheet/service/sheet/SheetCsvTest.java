@@ -16,7 +16,7 @@ class SheetCsvTest {
   private static final LocalDate DATE = LocalDate.of(2026, 12, 4);
 
   // 既定値と違う値にして、表示設定から読んでいることを確かめる
-  private static final Display DISPLAY = new Display("アンケート", "{name}様_シート_{date}",
+  private static final Display DISPLAY = new Display("アンケート", null, "{name}様_シート_{date}",
       new Display.Scale("習熟度", List.of("段階1", "段階2", "段階3", "段階4", "段階5")),
       Map.of(), new Display.Top(null, null), new Display.Result("{name}のアンケート"), new Display.Csv("スキル"));
 

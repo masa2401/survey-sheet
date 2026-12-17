@@ -1,9 +1,15 @@
-import { type NavigationGuard, createRouter, createWebHashHistory } from 'vue-router'
+import {
+  type NavigationGuard,
+  type RouteLocationNormalized,
+  createRouter,
+  createWebHashHistory,
+} from 'vue-router'
 
 import { useAnswerStore } from '@/stores/useAnswerStore'
 import { ROUTES } from '@/utils/constants'
 import { getDefinition } from '@/utils/definition'
 import { getIdFromQuery, getSurveyStateFromQuery } from '@/utils/shareUtils'
+import { wasReset } from '@/utils/versionCheck'
 import TopPage from '@/views/TopPage.vue'
 
 const router = createRouter({
@@ -18,6 +24,7 @@ const router = createRouter({
       path: ROUTES.SURVEY,
       name: 'survey',
       component: () => import('@/views/SurveyPage.vue'),
+      meta: { requiresGroups: true },
     },
     {
       path: ROUTES.RESULT,
@@ -41,14 +48,43 @@ const router = createRouter({
 })
 
 // ─── ナビゲーションガードの設定 ──────────────────────────────────────────
+const isSharedView = (to: RouteLocationNormalized): boolean =>
+  Boolean(getIdFromQuery(to.query) || getSurveyStateFromQuery(to.query))
+
+// 読み込みに失敗したときは、どの URL でも失敗の画面を出すので、どのガードも URL を変えない
+
+/** 版が変わって回答を初期値に戻したときは、入力を TOP からやり直させる。共有ビューは自分の回答を使わないので除く */
+export const versionResetGuard: NavigationGuard = (to, _from, next) => {
+  if (getDefinition() && wasReset() && to.path !== ROUTES.TOP && !isSharedView(to)) {
+    next(ROUTES.TOP)
+    return
+  }
+  next()
+}
+
+/** 回答ページは、表示するグループ（全員が回答するグループと、選んだグループ）が無ければ TOP へ移す */
+export const visibleGroupsGuard: NavigationGuard = (to, _from, next) => {
+  const definition = getDefinition()
+  if (definition && to.meta.requiresGroups) {
+    const { selectedGroupIds } = useAnswerStore()
+    const hasVisibleGroup = definition.survey.groups.some(
+      (group) => !group.selectable || selectedGroupIds.includes(group.id),
+    )
+    if (!hasVisibleGroup) {
+      next(ROUTES.TOP)
+      return
+    }
+  }
+  next()
+}
+
 export const requiresAnswersGuard: NavigationGuard = (to, _from, next) => {
-  // 読み込みに失敗したときは、どの URL でも失敗の画面を出すので、URL を変えない
   if (!getDefinition()) {
     next()
     return
   }
   if (to.meta.requiresAnswers) {
-    if (getIdFromQuery(to.query) || getSurveyStateFromQuery(to.query)) {
+    if (isSharedView(to)) {
       next()
       return
     }
@@ -60,6 +96,8 @@ export const requiresAnswersGuard: NavigationGuard = (to, _from, next) => {
   }
   next()
 }
+router.beforeEach(versionResetGuard)
+router.beforeEach(visibleGroupsGuard)
 router.beforeEach(requiresAnswersGuard)
 
 export default router

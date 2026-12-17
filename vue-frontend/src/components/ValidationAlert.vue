@@ -2,24 +2,27 @@
 import { computed } from 'vue'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import type { ValidationErrorItem } from '@/types'
+import { useTexts } from '@/composables/useTexts'
+import type { ValidationError } from '@/types'
 
 // ─── Props ───────────────────────────────────────────────────────────────────
 
 interface Props {
-  errors: ValidationErrorItem[]
+  errors: ValidationError[]
   messageId?: string
   show?: boolean
 }
 
 const { errors, messageId = 'error-message', show = undefined } = defineProps<Props>()
 
+const t = useTexts()
+
 const isVisible = computed(() => show ?? errors.length > 0)
 
 // ─── 内部型 ──────────────────────────────────────────────────────────────────
 
-/** カテゴリ × 質問 でグループ化したエラーを表す型 */
-interface GroupedError extends ValidationErrorItem {
+/** グループ × 設問 でまとめたエラーを表す型 */
+interface GroupedError extends ValidationError {
   count: number
 }
 
@@ -29,10 +32,10 @@ const groupedErrors = computed<GroupedError[]>(() => {
   const groups: Record<string, GroupedError> = {}
 
   errors.forEach((error) => {
-    const key = `${error.categoryLabel}|${error.questionTitle ?? ''}`
+    const key = `${error.groupLabel}|${error.questionTitle ?? ''}`
     if (!groups[key]) {
       groups[key] = {
-        categoryLabel: error.categoryLabel,
+        groupLabel: error.groupLabel,
         questionTitle: error.questionTitle,
         count: 0,
       }
@@ -65,7 +68,7 @@ const groupedErrors = computed<GroupedError[]>(() => {
           icon="fa-solid fa-triangle-exclamation"
           class="text-lg"
         />
-        <AlertTitle class="text-lg font-bold">入力エラー</AlertTitle>
+        <AlertTitle class="text-lg font-bold">{{ t.validationAlert.title }}</AlertTitle>
       </div>
       <AlertDescription>
         <slot name="description"></slot>
@@ -81,8 +84,8 @@ const groupedErrors = computed<GroupedError[]>(() => {
             />
             <span class="flex flex-col">
               <span class="flex flex-wrap items-center gap-1">
-                <strong class="font-bold">{{ group.categoryLabel }}</strong>
-                <span class="text-sm font-bold">（{{ group.count }}件）</span>
+                <strong class="font-bold">{{ group.groupLabel }}</strong>
+                <span class="text-sm font-bold">{{ t.validationAlert.count(group.count) }}</span>
               </span>
               <span
                 v-if="group.questionTitle"

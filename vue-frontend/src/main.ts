@@ -25,6 +25,7 @@ import './assets/index.css'
 import './assets/print.css'
 import router from './router'
 import { getDefinition, loadDefinition } from './utils/definition'
+import { checkVersion } from './utils/versionCheck'
 
 library.add(
   faPen,
@@ -53,8 +54,9 @@ const bootstrap = async () => {
   pinia.use(piniaPluginPersistedstate)
   const app = createApp(App)
   app.component('FontAwesomeIcon', FontAwesomeIcon)
-  app.use(router)
   app.use(pinia)
+  checkVersion()
+  app.use(router)
   app.mount('#app')
 }
 

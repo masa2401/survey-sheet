@@ -1,7 +1,6 @@
 package com.surveysheet.controller;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -27,10 +26,8 @@ import com.surveysheet.entity.Sheet;
 import com.surveysheet.service.SheetPdfService;
 import com.surveysheet.service.SheetService;
 import com.surveysheet.service.SheetUrls;
-import com.surveysheet.service.TrustedProxies;
 import com.surveysheet.service.sheet.SheetCsv;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -40,7 +37,6 @@ import lombok.RequiredArgsConstructor;
 public class SheetController {
   private final SheetService sheetService;
   private final SheetPdfService sheetPdfService;
-  private final TrustedProxies trustedProxies;
   private final SheetUrls sheetUrls;
 
   @PostMapping("/preview")
@@ -49,22 +45,21 @@ public class SheetController {
   }
 
   @PostMapping("/share")
-  public ShareSheetResponse share(@RequestBody @Valid SaveSheetRequest request, HttpServletRequest http) {
-    Sheet sheet = sheetService.save(request, clientAddress(http));
+  public ShareSheetResponse share(@RequestBody @Valid SaveSheetRequest request) {
+    Sheet sheet = sheetService.save(request);
     return new ShareSheetResponse(sheet.getId(), sheetUrls.share(sheet.getId()));
   }
 
   /** 保存の後は、PDF の状態（生成中・完了・失敗）によらず 202 を返す */
   @PostMapping("/pdf")
-  public ResponseEntity<DownloadSheetResponse> pdf(@RequestBody @Valid SaveSheetRequest request,
-      HttpServletRequest http) {
-    Sheet sheet = sheetPdfService.request(request, clientAddress(http));
+  public ResponseEntity<DownloadSheetResponse> pdf(@RequestBody @Valid SaveSheetRequest request) {
+    Sheet sheet = sheetPdfService.request(request);
     return ResponseEntity.accepted().body(new DownloadSheetResponse(sheet.getId(), sheetUrls.pdfDownload(sheet.getId())));
   }
 
   @PostMapping("/csv")
-  public DownloadSheetResponse csv(@RequestBody @Valid SaveSheetRequest request, HttpServletRequest http) {
-    Sheet sheet = sheetService.save(request, clientAddress(http));
+  public DownloadSheetResponse csv(@RequestBody @Valid SaveSheetRequest request) {
+    Sheet sheet = sheetService.save(request);
     return new DownloadSheetResponse(sheet.getId(), sheetUrls.csvDownload(sheet.getId()));
   }
 
@@ -98,10 +93,5 @@ public class SheetController {
         .header(HttpHeaders.CONTENT_DISPOSITION,
             ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
         .body(body);
-  }
-
-  private String clientAddress(HttpServletRequest http) {
-    return trustedProxies.clientAddress(http.getRemoteAddr(),
-        Collections.list(http.getHeaders("X-Forwarded-For")));
   }
 }

@@ -133,6 +133,7 @@ class DefinitionLoaderTest {
       Display display = loaded(SURVEY, "{}").display();
 
       assertThat(display.appName()).isEqualTo("アンケート");
+      assertThat(display.appIcon()).isNull();
       assertThat(display.fileName()).isEqualTo("{name}_アンケート_{date}");
       assertThat(display.scale()).isEqualTo(new Display.Scale("評価", DisplayDefaults.SCALE_LEVELS));
       assertThat(display.groupIcons()).isEmpty();
@@ -307,9 +308,19 @@ class DefinitionLoaderTest {
     }
 
     @Test
+    @DisplayName("アイコンは、icons フォルダの SVG のファイル名だけを受け付ける（フォルダの外を指せない）")
+    void acceptsOnlyIconFileNames() {
+      assertThat(LOADER.load(bytes(SURVEY), bytes("{ \"appIcon\": \"logo.svg\", \"groupIcons\": { \"common\": \"a_b-1.svg\" } }")))
+          .isInstanceOf(DefinitionLoader.Loaded.class);
+      assertThat(errors(SURVEY, "{ \"appIcon\": \"../logo.svg\", \"groupIcons\": { \"common\": \"monitor\" } }"))
+          .extracting(error -> error.locations().getFirst())
+          .containsExactlyInAnyOrder("appIcon", "groupIcons.common");
+    }
+
+    @Test
     @DisplayName("キーの名前の違反は、親のオブジェクトの場所で示す")
     void reportsPropertyNames() {
-      assertThat(errors(SURVEY, "{ \"groupIcons\": { \"Bad_Key\": \"monitor\" } }")).singleElement()
+      assertThat(errors(SURVEY, "{ \"groupIcons\": { \"Bad_Key\": \"monitor.svg\" } }")).singleElement()
           .satisfies(error -> {
             assertThat(error.locations()).containsExactly("groupIcons");
             assertThat(error.message()).startsWith("キー「Bad_Key」：小文字英字で始め");

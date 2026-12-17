@@ -4,37 +4,39 @@ import { computed, nextTick } from 'vue'
 import { Check } from '@lucide/vue'
 
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
-import ScaleGuide from '@/components/ScaleGuide.vue'
 import QuestionSection from '@/components/QuestionSection.vue'
+import ScaleGuide from '@/components/ScaleGuide.vue'
+import SurveyIcon from '@/components/SurveyIcon.vue'
 import ValidationAlert from '@/components/ValidationAlert.vue'
-import { resolveCategoryIcon } from '@/components/icons/categoryIcons'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { useNavigation } from '@/composables/useNavigation'
-import { useMergedSurvey } from '@/composables/useMergedSurvey'
+import { useTexts } from '@/composables/useTexts'
 import { useValidation } from '@/composables/useValidation'
 import { useAnswerStore } from '@/stores/useAnswerStore'
-import type { StarLevel } from '@/types'
+import type { Group } from '@/types'
+import { getDefinition } from '@/utils/definition'
 import { getScrollBehavior } from '@/utils/motion'
 
 const store = useAnswerStore()
+const t = useTexts()
 const { goToResult } = useNavigation()
 
-const { mergedCategories } = useMergedSurvey()
-const { validationErrors, validate, isSubmitDisabled, hasAttemptedSubmit, flaggedAnswerIdsOf } =
-  useValidation(mergedCategories)
+// 読み込みに失敗したときは App.vue が失敗の画面を出すので、この画面では定義がある
+const definition = getDefinition()!
+
+/** 全員が回答するグループと、TOP で選んだグループ。並びは定義の順 */
+const visibleGroups = computed<Group[]>(() =>
+  definition.survey.groups.filter(
+    (group) => !group.selectable || store.selectedGroupIds.includes(group.id),
+  ),
+)
+
+const { validationErrors, validate, isSubmitDisabled, hasAttemptedSubmit, getInvalidItemIds } =
+  useValidation(visibleGroups)
 
 const noAnswersError = computed(() => hasAttemptedSubmit.value && !store.hasAnswers)
 
 // ─── イベントハンドラ ────────────────────────────────────────────────────────
-
-const handleAnswerUpdate = (
-  categoryId: number,
-  questionId: number,
-  answerId: number,
-  patch: { isChecked?: boolean; value?: StarLevel },
-): void => {
-  store.setAnswerSelection(categoryId, questionId, answerId, patch)
-}
 
 const focusAndScrollTo = async (id: string): Promise<void> => {
   await nextTick()
@@ -68,51 +70,44 @@ const handleSubmit = async (): Promise<void> => {
             class="mt-1.25 size-4 shrink-0"
             aria-hidden="true"
           />
-          以下の質問で該当する項目を選択後、習熟度を5段階で選択してください。
+          {{ t.survey.guide }}
         </p>
         <ScaleGuide />
       </CardContent>
     </Card>
 
-    <template
-      v-for="category in mergedCategories"
-      :key="category.id"
+    <section
+      v-for="group in visibleGroups"
+      :key="group.id"
+      class="mt-8 space-y-6"
     >
-      <section
-        v-if="category.isChecked"
-        class="mt-8 space-y-6"
-      >
-        <Card>
-          <CardHeader>
-            <div class="flex items-center justify-center gap-2">
-              <component
-                :is="resolveCategoryIcon(category.key)"
-                class="size-8 shrink-0"
-                aria-hidden="true"
-              />
-              <h2 class="text-xl font-bold sm:text-2xl">{{ category.label }}</h2>
-            </div>
-          </CardHeader>
-          <CardContent class="space-y-8">
-            <QuestionSection
-              v-for="(question, index) in category.questions"
-              :key="question.id"
-              :question="question"
-              :question-number="index + 1"
-              :flagged-answer-ids="flaggedAnswerIdsOf(category.id, question.id)"
-              @update:answer="
-                handleAnswerUpdate(category.id, question.id, $event.answerId, $event.patch)
-              "
+      <Card>
+        <CardHeader>
+          <div class="flex items-center justify-center gap-2">
+            <SurveyIcon
+              :url="definition.icons.groups[group.id] ?? null"
+              class="size-8"
             />
-          </CardContent>
-        </Card>
-      </section>
-    </template>
+            <h2 class="text-xl font-bold sm:text-2xl">{{ group.label }}</h2>
+          </div>
+        </CardHeader>
+        <CardContent class="space-y-8">
+          <QuestionSection
+            v-for="(question, index) in group.questions"
+            :key="question.id"
+            :group-id="group.id"
+            :question="question"
+            :question-number="index + 1"
+            :invalid-item-ids="getInvalidItemIds(group.id, question.id)"
+          />
+        </CardContent>
+      </Card>
+    </section>
 
     <!-- バリデーションエラー表示 -->
     <ValidationAlert :errors="validationErrors">
       <template #description>
-        <p>チェックを入れた項目には、習熟度の選択が必須です。</p>
+        <p>{{ t.survey.levelRequiredDescription }}</p>
       </template>
     </ValidationAlert>
 
@@ -123,7 +118,7 @@ const handleSubmit = async (): Promise<void> => {
       message-id="no-answers-message"
     >
       <template #description>
-        <p>1つ以上の項目に回答してから次へ進んでください</p>
+        <p>{{ t.survey.noAnswers }}</p>
       </template>
     </ValidationAlert>
 
@@ -137,11 +132,11 @@ const handleSubmit = async (): Promise<void> => {
           icon="fa-solid fa-triangle-exclamation"
           shake
         />
-        すべてのチェック項目に習熟度を選択してください
+        {{ t.survey.submitHint }}
       </p>
       <AnimatedIconButton
         icon="fa-solid fa-arrow-right"
-        label="次へ進む"
+        :label="t.survey.next"
         animation-type="bounce"
         :inactive="isSubmitDisabled"
         @click="handleSubmit"

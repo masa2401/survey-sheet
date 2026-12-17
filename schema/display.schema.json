@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "display.schema.json",
   "title": "表示設定（display.json）",
-  "description": "画面の文言とアイコンの設定（書いた項目だけがアプリの既定値を上書きする、書き換えても版は変わらない）",
+  "description": "画面の文言とアイコンの設定（書いた項目だけがアプリの既定値を上書きする、書き換えてもバージョンは変わらない）",
   "type": "object",
   "additionalProperties": false,
   "$defs": {
@@ -11,6 +11,12 @@
       "type": "string",
       "pattern": "^[^\\p{Cc}\\p{Zs}]([^\\p{Cc}]*[^\\p{Cc}\\p{Zs}])?$",
       "patternErrorMessage": "空欄や、先頭・末尾の空白、改行・タブなどの制御文字は使えません。"
+    },
+    "iconFile": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+\\.svg$",
+      "patternErrorMessage": "icons フォルダに置いた SVG のファイル名（例：engineer.svg）を書いてください。使える文字は英数字・アンダースコア・ハイフンで、末尾は .svg です。"
     }
   },
   "properties": {
@@ -23,6 +29,11 @@
       "type": "string",
       "$ref": "#/$defs/plainText",
       "maxLength": 30
+    },
+    "appIcon": {
+      "description": "ヘッダーのアプリ名の左に出すアイコンで、icons フォルダに置いた SVG のファイル名（ブラウザのタブのアイコンは変わらない）",
+      "type": "string",
+      "$ref": "#/$defs/iconFile"
     },
     "fileName": {
       "description": "CSV と PDF のファイル名（拡張子は付けない）で、{name} に回答者の名前、{date} に日付（YYYY-MM-DD）が入る",
@@ -64,11 +75,9 @@
         "patternErrorMessage": "小文字英字で始め、以降は小文字英数字とハイフンが使えます。ハイフンは末尾や連続では使えません。"
       },
       "additionalProperties": {
-        "description": "Lucide のアイコン名（例：monitor）か、icons フォルダに置いた SVG（例：custom/my-icon.svg）",
+        "description": "icons フォルダに置いた SVG のファイル名（例：engineer.svg）",
         "type": "string",
-        "maxLength": 64,
-        "pattern": "^([a-z0-9]+(-[a-z0-9]+)*|custom/[A-Za-z0-9_-]+\\.svg)$",
-        "patternErrorMessage": "Lucide のアイコン名（小文字の英数字とハイフン）か、custom/ で始まる .svg のファイル名を書いてください。"
+        "$ref": "#/$defs/iconFile"
       }
     },
     "top": {
