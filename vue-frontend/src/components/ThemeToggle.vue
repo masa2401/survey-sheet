@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Moon, Sun } from '@lucide/vue'
-
 import BaseButton from '@/components/BaseButton.vue'
 import { useTexts } from '@/composables/useTexts'
 import { useTheme } from '@/composables/useTheme'
@@ -18,13 +16,9 @@ const t = useTexts()
     class="print:hidden"
     @click="toggleTheme"
   >
-    <Moon
-      v-if="isDark"
-      class="size-5"
-    />
-    <Sun
-      v-else
-      class="size-5"
+    <font-awesome-icon
+      :icon="isDark ? 'fa-solid fa-moon' : 'fa-solid fa-sun'"
+      class="text-xl"
     />
   </BaseButton>
 </template>

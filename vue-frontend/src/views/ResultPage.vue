@@ -2,8 +2,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { TriangleAlert } from '@lucide/vue'
-
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import EditableNameHeading from '@/components/EditableNameHeading.vue'
 import ScaleGuide from '@/components/ScaleGuide.vue'
@@ -265,9 +263,9 @@ const errorMessage = computed(() => {
     :title="errorTitle"
   >
     <template #icon>
-      <TriangleAlert
-        class="size-12"
-        aria-hidden="true"
+      <font-awesome-icon
+        icon="fa-solid fa-triangle-exclamation"
+        class="text-5xl"
       />
     </template>
     <template #message>{{ errorMessage }}</template>

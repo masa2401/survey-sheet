@@ -1,7 +1,7 @@
 {
   "$schema": "../../schema/display.schema.json",
   "appName": "スキルシート作成ページ",
-  "appIcon": "square-pen.svg",
+  "appIcon": "fa-solid fa-pen-to-square",
   "fileName": "{name}様_スキルシート_{date}",
   "scale": {
     "name": "習熟度",
@@ -14,9 +14,9 @@
     ]
   },
   "groupIcons": {
-    "common": "briefcase.svg",
-    "engineer": "monitor.svg",
-    "designer": "palette.svg"
+    "common": "fa-solid fa-briefcase",
+    "engineer": "fa-solid fa-desktop",
+    "designer": "fa-solid fa-palette"
   },
   "top": {
     "heading": "該当するカテゴリを選択してください(複数選択可)"

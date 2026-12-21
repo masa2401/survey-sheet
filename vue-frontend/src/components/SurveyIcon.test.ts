@@ -8,16 +8,18 @@ const iconOf = (container: Element) =>
 
 describe('SurveyIcon', () => {
   it('URL のアイコンを、読み上げの対象から外して出す', () => {
-    const { container } = render(SurveyIcon, { props: { url: '/api/icons/app.svg' } })
+    const { container } = render(SurveyIcon, {
+      props: { url: '/api/icons/solid/pen-to-square.svg' },
+    })
 
     const icon = iconOf(container)
-    expect(icon?.style.getPropertyValue('--icon')).toBe('url(/api/icons/app.svg)')
+    expect(icon?.style.getPropertyValue('--icon')).toBe('url(/api/icons/solid/pen-to-square.svg)')
     expect(icon).toHaveAttribute('aria-hidden', 'true')
   })
 
   it('大きさは、使う側の class で決める', () => {
     const { container } = render(SurveyIcon, {
-      props: { url: '/api/icons/app.svg' },
+      props: { url: '/api/icons/solid/pen-to-square.svg' },
       attrs: { class: 'size-14' },
     })
 

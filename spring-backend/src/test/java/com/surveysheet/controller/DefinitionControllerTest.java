@@ -44,12 +44,12 @@ class DefinitionControllerTest {
                 List.of(new Definition.Question(1, "Q", "案内", List.of(new Definition.Item(1, "Slack"))))),
             new Definition.Group("eng", "エンジニア", true, "開発者向け", List.of()))),
         new Display("アンケート", null, "{name}", new Display.Scale("評価", List.of("1", "2", "3", "4", "5")),
-            Map.of("common", "briefcase.svg"),
+            Map.of("common", "fa-solid fa-briefcase"),
             new Display.Top(null, "見出し"), new Display.Result("{name}のアンケート"),
             new Display.Csv("評価項目")));
     when(service.getDefinition()).thenReturn(definition);
     when(service.getUserNameMaxLength()).thenReturn(20);
-    when(iconService.getUrls()).thenReturn(new IconUrls(null, Map.of("common", "/api/icons/briefcase.svg")));
+    when(iconService.getUrls()).thenReturn(new IconUrls(null, Map.of("common", "/api/icons/solid/briefcase.svg")));
 
     mockMvc.perform(get("/api/survey"))
         .andExpect(status().isOk())
@@ -66,10 +66,10 @@ class DefinitionControllerTest {
         .andExpect(jsonPath("$.display.csv.itemHeading").value("評価項目"))
         .andExpect(jsonPath("$.display", hasKey("appIcon")))
         .andExpect(jsonPath("$.display.appIcon").value(nullValue()))
-        .andExpect(jsonPath("$.display.groupIcons.common").value("briefcase.svg"))
+        .andExpect(jsonPath("$.display.groupIcons.common").value("fa-solid fa-briefcase"))
         .andExpect(jsonPath("$.icons", hasKey("app")))
         .andExpect(jsonPath("$.icons.app").value(nullValue()))
-        .andExpect(jsonPath("$.icons.groups.common").value("/api/icons/briefcase.svg"))
+        .andExpect(jsonPath("$.icons.groups.common").value("/api/icons/solid/briefcase.svg"))
         .andExpect(jsonPath("$.limits.userNameMaxLength").value(20));
   }
 }

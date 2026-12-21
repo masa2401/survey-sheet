@@ -7,6 +7,7 @@ import EditableNameHeading from './EditableNameHeading.vue'
 const renderHeading = (props = {}) =>
   render(EditableNameHeading, {
     props: { initialName: '', displayName: 'Guest', ...props },
+    global: { stubs: { 'font-awesome-icon': true } },
   })
 
 const nameInput = () => screen.getByRole('textbox', { name: 'お名前（20文字まで）' })

@@ -103,7 +103,7 @@ describe('TopPage', () => {
 
     const icons = container.querySelectorAll<HTMLElement>('[data-slot="survey-icon"]')
     expect(Array.from(icons, (icon) => icon.style.getPropertyValue('--icon'))).toEqual([
-      'url(/api/icons/first.svg)',
+      'url(/api/icons/solid/desktop.svg)',
     ])
   })
 

@@ -21,9 +21,9 @@ public class IconController {
   private final IconService iconService;
 
   // SVG はスクリプトを書けるので、URL を直接開かれても動かないようにする
-  @GetMapping("/{fileName}")
-  public ResponseEntity<byte[]> get(@PathVariable String fileName) {
-    return iconService.read(fileName)
+  @GetMapping("/{style}/{fileName}")
+  public ResponseEntity<byte[]> get(@PathVariable String style, @PathVariable String fileName) {
+    return iconService.read(style, fileName)
         .map(content -> ResponseEntity.ok()
             .contentType(SVG)
             .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")

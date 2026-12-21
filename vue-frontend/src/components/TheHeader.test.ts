@@ -28,7 +28,7 @@ const iconOf = (container: Element) =>
   container.querySelector<HTMLElement>('[data-slot="survey-icon"]')
 
 const renderHeader = (router: Awaited<ReturnType<typeof buildRouter>>) =>
-  render(TheHeader, { global: { plugins: [router] } })
+  render(TheHeader, { global: { plugins: [router], stubs: { 'font-awesome-icon': true } } })
 
 describe('TheHeader', () => {
   beforeEach(() => {
@@ -49,7 +49,9 @@ describe('TheHeader', () => {
     const router = await buildRouter()
     const { container } = renderHeader(router)
 
-    expect(iconOf(container)?.style.getPropertyValue('--icon')).toBe('url(/api/icons/app.svg)')
+    expect(iconOf(container)?.style.getPropertyValue('--icon')).toBe(
+      'url(/api/icons/solid/pen-to-square.svg)',
+    )
   })
 
   it('アイコンの URL が無ければ、アイコンを出さない', async () => {

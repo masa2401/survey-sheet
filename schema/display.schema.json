@@ -11,12 +11,6 @@
       "type": "string",
       "pattern": "^[^\\p{Cc}\\p{Zs}]([^\\p{Cc}]*[^\\p{Cc}\\p{Zs}])?$",
       "patternErrorMessage": "空欄や、先頭・末尾の空白、改行・タブなどの制御文字は使えません。"
-    },
-    "iconFile": {
-      "type": "string",
-      "maxLength": 64,
-      "pattern": "^[A-Za-z0-9_-]+\\.svg$",
-      "patternErrorMessage": "icons フォルダに置いた SVG のファイル名（例：engineer.svg）を書いてください。使える文字は英数字・アンダースコア・ハイフンで、末尾は .svg です。"
     }
   },
   "properties": {
@@ -31,9 +25,8 @@
       "maxLength": 30
     },
     "appIcon": {
-      "description": "ヘッダーのアプリ名の左に出すアイコンで、icons フォルダに置いた SVG のファイル名（ブラウザのタブのアイコンは変わらない）",
-      "type": "string",
-      "$ref": "#/$defs/iconFile"
+      "description": "ヘッダーのアプリ名の左に出す Font Awesome のアイコン（例：fa-solid fa-laptop）（ブラウザのタブのアイコンは変わらない）",
+      "$ref": "icons.schema.json"
     },
     "fileName": {
       "description": "CSV と PDF のファイル名（拡張子は付けない）で、{name} に回答者の名前、{date} に日付（YYYY-MM-DD）が入る",
@@ -75,9 +68,8 @@
         "patternErrorMessage": "小文字英字で始め、以降は小文字英数字とハイフンが使えます。ハイフンは末尾や連続では使えません。"
       },
       "additionalProperties": {
-        "description": "icons フォルダに置いた SVG のファイル名（例：engineer.svg）",
-        "type": "string",
-        "$ref": "#/$defs/iconFile"
+        "description": "Font Awesome のアイコン（例：fa-solid fa-laptop）",
+        "$ref": "icons.schema.json"
       }
     },
     "top": {

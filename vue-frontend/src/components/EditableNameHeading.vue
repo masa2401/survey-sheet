@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
-import { SquarePen } from '@lucide/vue'
-
 import BaseButton from '@/components/BaseButton.vue'
 import { useNameCommit } from '@/composables/useNameCommit'
 
@@ -160,7 +158,7 @@ watch(showEditButton, (visible) => {
             size="sm"
             @click="handleStartEdit"
           >
-            <SquarePen aria-hidden="true" />
+            <font-awesome-icon icon="fa-solid fa-pen-to-square" />
             名前を編集する
           </BaseButton>
           <div

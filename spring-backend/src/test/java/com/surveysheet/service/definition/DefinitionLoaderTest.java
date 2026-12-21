@@ -308,19 +308,30 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("アイコンは、icons フォルダの SVG のファイル名だけを受け付ける（フォルダの外を指せない）")
-    void acceptsOnlyIconFileNames() {
-      assertThat(LOADER.load(bytes(SURVEY), bytes("{ \"appIcon\": \"logo.svg\", \"groupIcons\": { \"common\": \"a_b-1.svg\" } }")))
+    @DisplayName("アイコンは、Font Awesome（無料版）にある名前だけを、形・名前の順で受け付ける")
+    void acceptsOnlyFontAwesomeIcons() {
+      assertThat(LOADER.load(bytes(SURVEY), bytes(
+          "{ \"appIcon\": \"fa-regular fa-heart\", \"groupIcons\": { \"common\": \"fa-brands fa-github\" } }")))
           .isInstanceOf(DefinitionLoader.Loaded.class);
-      assertThat(errors(SURVEY, "{ \"appIcon\": \"../logo.svg\", \"groupIcons\": { \"common\": \"monitor\" } }"))
+      assertThat(errors(SURVEY, "{ \"appIcon\": \"fa-laptop fa-solid\", \"groupIcons\": { \"common\": 5 } }"))
           .extracting(error -> error.locations().getFirst())
           .containsExactlyInAnyOrder("appIcon", "groupIcons.common");
     }
 
     @Test
+    @DisplayName("アイコンの名前の違反は、書いた値と正しい書き方を示す")
+    void reportsUnknownIcon() {
+      assertThat(errors(SURVEY, "{ \"groupIcons\": { \"common\": \"fa-solid fa-laptp\" } }")).singleElement()
+          .satisfies(error -> {
+            assertThat(error.locations()).containsExactly("groupIcons.common");
+            assertThat(error.message()).startsWith("「fa-solid fa-laptp」：Font Awesome（無料版）に無いアイコンです。");
+          });
+    }
+
+    @Test
     @DisplayName("キーの名前の違反は、親のオブジェクトの場所で示す")
     void reportsPropertyNames() {
-      assertThat(errors(SURVEY, "{ \"groupIcons\": { \"Bad_Key\": \"monitor.svg\" } }")).singleElement()
+      assertThat(errors(SURVEY, "{ \"groupIcons\": { \"Bad_Key\": \"fa-solid fa-desktop\" } }")).singleElement()
           .satisfies(error -> {
             assertThat(error.locations()).containsExactly("groupIcons");
             assertThat(error.message()).startsWith("キー「Bad_Key」：小文字英字で始め");

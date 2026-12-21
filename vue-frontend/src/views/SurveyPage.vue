@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick } from 'vue'
 
-import { Check } from '@lucide/vue'
-
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import QuestionSection from '@/components/QuestionSection.vue'
 import ScaleGuide from '@/components/ScaleGuide.vue'
@@ -66,9 +64,9 @@ const handleSubmit = async (): Promise<void> => {
     <Card>
       <CardContent class="space-y-4">
         <p class="flex items-start justify-center gap-2 text-center leading-relaxed">
-          <Check
-            class="mt-1.25 size-4 shrink-0"
-            aria-hidden="true"
+          <font-awesome-icon
+            icon="fa-solid fa-check"
+            class="mt-1.25 shrink-0 text-base"
           />
           {{ t.survey.guide }}
         </p>

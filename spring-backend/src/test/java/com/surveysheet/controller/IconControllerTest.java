@@ -30,11 +30,11 @@ class IconControllerTest {
   private IconService service;
 
   @Test
-  @DisplayName("GET /api/icons/{fileName} - SVG を返し、スクリプトを動かさないヘッダーを付ける")
+  @DisplayName("GET /api/icons/{style}/{fileName} - SVG を返し、スクリプトを動かさないヘッダーを付ける")
   void returnsSvg() throws Exception {
-    when(service.read("logo.svg")).thenReturn(Optional.of(SVG.getBytes(StandardCharsets.UTF_8)));
+    when(service.read("solid", "laptop.svg")).thenReturn(Optional.of(SVG.getBytes(StandardCharsets.UTF_8)));
 
-    mockMvc.perform(get("/api/icons/logo.svg"))
+    mockMvc.perform(get("/api/icons/solid/laptop.svg"))
         .andExpect(status().isOk())
         .andExpect(header().string("Content-Type", "image/svg+xml"))
         .andExpect(header().string("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox"))
@@ -43,11 +43,11 @@ class IconControllerTest {
   }
 
   @Test
-  @DisplayName("GET /api/icons/{fileName} - 読めないファイルは 404")
+  @DisplayName("GET /api/icons/{style}/{fileName} - 読めないファイルは 404")
   void returnsNotFound() throws Exception {
-    when(service.read("missing.svg")).thenReturn(Optional.empty());
+    when(service.read("solid", "missing.svg")).thenReturn(Optional.empty());
 
-    mockMvc.perform(get("/api/icons/missing.svg"))
+    mockMvc.perform(get("/api/icons/solid/missing.svg"))
         .andExpect(status().isNotFound());
   }
 }

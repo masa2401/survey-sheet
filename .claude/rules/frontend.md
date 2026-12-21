@@ -15,7 +15,7 @@ paths:
 ## コンポーネント
 
 - `views/` には、ルートテーブル（`router/index.ts`）に載せる行き先だけを置く。それ以外の部品は `components/` に置く
-- `src/components/ui/**` は shadcn-vue の生成物なので編集しない
+- `src/components/ui/**` は shadcn-vue の生成物なので編集しない。アイコンを Font Awesome に替えるときと、使わない部品を消すときは除く
   - `outline` variant の `dark:bg-input/30` も既定のまま使う
 - 独自の見た目の切り替えは、`data-feedback` などの別の属性と、Tailwind のデータ属性バリアントで行う（shadcn の `data-variant` と衝突させない）
 - 選択式の UI は `RadioGroup` を使い、`role="radio"` を保つ（e2e のロケーターが依存している）

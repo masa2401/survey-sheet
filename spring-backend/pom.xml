@@ -29,6 +29,8 @@
   </scm>
   <properties>
     <java.version>25</java.version>
+    <!-- 上げるときは schema/icons.schema.json も揃える（IconSchemaTest が確かめる） -->
+    <font-awesome.version>7.3.1</font-awesome.version>
   </properties>
   <dependencies>
     <dependency>
@@ -122,6 +124,10 @@
         <directory>../schema</directory>
         <targetPath>schema</targetPath>
       </resource>
+      <resource>
+        <directory>${project.build.directory}/font-awesome/META-INF/resources/webjars/fortawesome__fontawesome-free/${font-awesome.version}</directory>
+        <targetPath>font-awesome</targetPath>
+      </resource>
     </resources>
     <plugins>
       <plugin>
@@ -137,6 +143,31 @@
             </path>
           </annotationProcessorPaths>
         </configuration>
+      </plugin>
+      <!-- 依存に入れるとパッケージ全体が含まれるので、アイコンの SVG とライセンスだけを取り出す -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>unpack-font-awesome</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>unpack</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.webjars.npm</groupId>
+                  <artifactId>fortawesome__fontawesome-free</artifactId>
+                  <version>${font-awesome.version}</version>
+                </artifactItem>
+              </artifactItems>
+              <includes>**/svgs/**,**/LICENSE.txt</includes>
+              <outputDirectory>${project.build.directory}/font-awesome</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>

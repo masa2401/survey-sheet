@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
 
-import { Check, Info, Lightbulb, MousePointer } from '@lucide/vue'
-
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import SurveyIcon from '@/components/SurveyIcon.vue'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -53,7 +51,7 @@ const focusFirstCard = (): void => {
       role="status"
       class="mx-auto mb-8 w-fit"
     >
-      <Info aria-hidden="true" />
+      <font-awesome-icon icon="fa-solid fa-circle-info" />
       <AlertDescription>{{ t.top.versionReset }}</AlertDescription>
     </Alert>
 
@@ -72,9 +70,9 @@ const focusFirstCard = (): void => {
 
     <section v-if="selectableGroups.length > 0">
       <h2 class="flex items-start justify-center gap-2 text-center text-lg font-bold 2xl:text-xl">
-        <MousePointer
-          class="mt-1 size-5 shrink-0"
-          aria-hidden="true"
+        <font-awesome-icon
+          icon="fa-solid fa-arrow-pointer"
+          class="mt-1 shrink-0 text-xl"
         />
         {{ heading }}
       </h2>
@@ -121,7 +119,10 @@ const focusFirstCard = (): void => {
             class="absolute top-4 right-4 flex size-10 items-center justify-center rounded-full bg-card text-primary shadow-sm 2xl:top-6 2xl:right-6"
             aria-hidden="true"
           >
-            <Check class="size-6 animate-check-pop" />
+            <font-awesome-icon
+              icon="fa-solid fa-check"
+              class="animate-check-pop text-2xl"
+            />
           </span>
         </label>
       </div>
@@ -130,9 +131,9 @@ const focusFirstCard = (): void => {
         v-if="hasAlwaysShownGroups"
         class="mt-6 flex items-start justify-center gap-2 text-sm text-muted-foreground 2xl:text-base"
       >
-        <Lightbulb
-          class="mt-0.5 size-4 shrink-0"
-          aria-hidden="true"
+        <font-awesome-icon
+          icon="fa-solid fa-lightbulb"
+          class="mt-0.5 shrink-0 text-base"
         />
         {{ t.top.noSelectionHint }}
       </p>

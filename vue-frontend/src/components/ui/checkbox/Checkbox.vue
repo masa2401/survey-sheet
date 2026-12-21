@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
 
-import { Check } from '@lucide/vue'
 import { reactiveOmit } from '@vueuse/core'
 import type { CheckboxRootEmits, CheckboxRootProps } from 'reka-ui'
 import { CheckboxIndicator, CheckboxRoot, useForwardPropsEmits } from 'reka-ui'
@@ -33,7 +32,10 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
       class="grid place-content-center text-current transition-none"
     >
       <slot v-bind="slotProps">
-        <Check class="size-3.5" />
+        <font-awesome-icon
+          icon="fa-solid fa-check"
+          class="text-xs"
+        />
       </slot>
     </CheckboxIndicator>
   </CheckboxRoot>

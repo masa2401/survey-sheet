@@ -5,15 +5,22 @@ import { faGithub } from '@fortawesome/free-brands-svg-icons'
 import { faCopy, faHouse } from '@fortawesome/free-regular-svg-icons'
 import {
   faArrowLeft,
+  faArrowPointer,
   faArrowRight,
   faArrowUpRightFromSquare,
   faCheck,
   faCircleExclamation,
+  faCircleInfo,
   faFileCsv,
+  faLightbulb,
+  faMagnifyingGlass,
+  faMoon,
   faPen,
+  faPenToSquare,
   faPrint,
   faRotateRight,
   faSpinner,
+  faSun,
   faTriangleExclamation,
 } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
@@ -41,6 +48,13 @@ library.add(
   faFileCsv,
   faSpinner,
   faRotateRight,
+  faCircleInfo,
+  faArrowPointer,
+  faLightbulb,
+  faMagnifyingGlass,
+  faMoon,
+  faSun,
+  faPenToSquare,
   faGithub,
 )
 

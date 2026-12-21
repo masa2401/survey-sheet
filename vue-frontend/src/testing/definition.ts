@@ -69,17 +69,17 @@ export const testDefinition: Definition = {
   },
   display: {
     appName: 'テストのアンケート',
-    appIcon: 'app.svg',
+    appIcon: 'fa-solid fa-pen-to-square',
     fileName: '{name}_アンケート_{date}',
     scale: { name: '評価', levels: ['低い', 'やや低い', 'ふつう', 'やや高い', '高い'] },
-    groupIcons: { common: 'common.svg', first: 'first.svg' },
+    groupIcons: { common: 'fa-solid fa-briefcase', first: 'fa-solid fa-desktop' },
     top: { banner: null, heading: '該当するカテゴリを選択してください(複数選択可)' },
     result: { heading: '{name}のアンケート' },
     csv: { itemHeading: '評価項目' },
   },
   icons: {
-    app: '/api/icons/app.svg',
-    groups: { common: '/api/icons/common.svg', first: '/api/icons/first.svg' },
+    app: '/api/icons/solid/pen-to-square.svg',
+    groups: { common: '/api/icons/solid/briefcase.svg', first: '/api/icons/solid/desktop.svg' },
   },
   limits: { userNameMaxLength: 20 },
 }

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
-
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import ErrorPanel from '@/components/ErrorPanel.vue'
 import { useTexts } from '@/composables/useTexts'
@@ -16,9 +14,9 @@ const reload = () => location.reload()
     :title="t.loadError.title"
   >
     <template #icon>
-      <TriangleAlert
-        class="size-12"
-        aria-hidden="true"
+      <font-awesome-icon
+        icon="fa-solid fa-triangle-exclamation"
+        class="text-5xl"
       />
     </template>
     <template #message>{{ t.loadError.message }}</template>

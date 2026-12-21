@@ -30,6 +30,7 @@ final class SchemaValidator {
   private static final SchemaRegistry REGISTRY = SchemaRegistry.withDialect(
       Dialect.builder(Dialects.getDraft202012())
           .keyword(new NonValidationKeyword("patternErrorMessage"))
+          .keyword(new NonValidationKeyword("errorMessage"))
           .build());
 
   private static final Map<String, String> COUNT_NOUNS = Map.of(
@@ -48,24 +49,26 @@ final class SchemaValidator {
       "number", "数値",
       "boolean", "true か false");
 
-  private final JsonNode schemaNode;
+  private static final String CLASSPATH = "classpath:";
+
   private final Schema schema;
 
-  private SchemaValidator(JsonNode schemaNode, Schema schema) {
-    this.schemaNode = schemaNode;
+  private SchemaValidator(Schema schema) {
     this.schema = schema;
   }
 
   static SchemaValidator load(String schemaFile) {
     String resource = "schema/" + schemaFile;
+    // スキーマの $id は相対の名前なので、置き場所を基準として渡す
+    return new SchemaValidator(REGISTRY.getSchema(SchemaLocation.of(CLASSPATH + resource), read(resource)));
+  }
+
+  private static JsonNode read(String resource) {
     try (InputStream in = SchemaValidator.class.getClassLoader().getResourceAsStream(resource)) {
       if (in == null) {
         throw new IllegalStateException("クラスパスに " + resource + " がありません");
       }
-      JsonNode node = JsonMapper.builder().build().readTree(in);
-      // スキーマの $id は相対の名前なので、置き場所を基準として渡す
-      Schema schema = REGISTRY.getSchema(SchemaLocation.of("classpath:" + resource), node);
-      return new SchemaValidator(node, schema);
+      return JsonMapper.builder().build().readTree(in);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
@@ -95,6 +98,8 @@ final class SchemaValidator {
           : length(instance) + "文字です。" + args[0] + "文字以上にしてください。";
       case "maxLength" -> length(instance) + "文字あります。" + args[0] + "文字までにしてください。";
       case "pattern" -> patternMessage(parentOf(error.getSchemaLocation()));
+      case "enum" -> "「" + DefinitionError.visible(instance.isString() ? instance.stringValue() : instance.toString())
+          + "」：" + parentOf(error.getSchemaLocation()).path("errorMessage").asString("使えない値です。");
       case "propertyNames" -> "キー「" + DefinitionError.visible(error.getProperty()) + "」："
           + patternMessage(nodeAt(error.getSchemaLocation()));
       case "uniqueItems" -> "同じ文言が重複しています（" + duplicatesOf(instance) + "）。";
@@ -120,13 +125,18 @@ final class SchemaValidator {
     return message.isString() ? message.stringValue() : "書き方が正しくありません。";
   }
 
-  private JsonNode nodeAt(SchemaLocation location) {
-    return schemaNode.at(JsonPointer.compile(location.getFragment().toString()));
+  private static JsonNode nodeAt(SchemaLocation location) {
+    return documentOf(location).at(JsonPointer.compile(location.getFragment().toString()));
   }
 
-  private JsonNode parentOf(SchemaLocation location) {
+  private static JsonNode parentOf(SchemaLocation location) {
     JsonPointer pointer = JsonPointer.compile(location.getFragment().toString()).head();
-    return pointer == null ? schemaNode : schemaNode.at(pointer);
+    return pointer == null ? documentOf(location) : documentOf(location).at(pointer);
+  }
+
+  // $ref の先が別のファイルのことがあるので、違反した規則のあるファイルを読む
+  private static JsonNode documentOf(SchemaLocation location) {
+    return read(location.getAbsoluteIri().toString().substring(CLASSPATH.length()));
   }
 
   private static String duplicatesOf(JsonNode array) {

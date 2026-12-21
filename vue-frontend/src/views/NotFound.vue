@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue'
-
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import ErrorPanel from '@/components/ErrorPanel.vue'
 import { useNavigation } from '@/composables/useNavigation'
@@ -13,9 +11,9 @@ const t = useTexts()
 <template>
   <ErrorPanel :title="t.notFound.title">
     <template #icon>
-      <Search
-        class="size-12"
-        aria-hidden="true"
+      <font-awesome-icon
+        icon="fa-solid fa-magnifying-glass"
+        class="text-5xl"
       />
     </template>
     <template #lead>

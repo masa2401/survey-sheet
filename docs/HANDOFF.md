@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-最終更新：2026-12-16
+最終更新：2026-12-20
 
 ## 現在地
 
@@ -12,7 +12,9 @@
 - 定義の API（`GET /api/survey`）を、Spring Boot 版で作った（作業ブランチ）
   - 起動時の読み込み・検証・番号・バージョン・表示設定の既定値と、間違いがあれば起動を止める処理
   - 処理は `service/definition/` の普通のクラス、Spring とつなぐのは `DefinitionService`、エラーの表示は `StartupFailureAnalyzer`
-  - アイコン：`IconService`（`SURVEY_DIR` の `icons` の SVG を読む。起動時にファイルの有無を確かめ、無いものは URL を付けない）、`IconController`（`GET /api/icons/{fileName}`）。定義の API は、アイコンの URL を `icons`（`app`・`groups`）で返す
+  - アイコン：`IconService`（アイコンの名前から URL を作り、SVG を読む）、`IconController`（`GET /api/icons/{style}/{fileName}`）。定義の API は、アイコンの URL を `icons`（`app`・`groups`）で返す
+    - Font Awesome の SVG とライセンスは、`pom.xml` の `maven-dependency-plugin` でビルドのときに取り込む（`font-awesome.version`）
+    - 名前の一覧は `schema/icons.schema.json`。`font-awesome.version` を上げるときは一覧も直す（`IconSchemaTest` が一致を確かめる）
   - `schema/` は `pom.xml` のリソースでクラスパスに取り込み、開発の compose は `schema/`・`surveys/` をマウントする
   - 本番の `Dockerfile` のビルドの `context` は、リポジトリ直下（`deploy.yml` も同じ）
 - シートの API（土台・CSV・PDF の単位）を、Spring Boot 版で作り終えた（作業ブランチ）
@@ -28,14 +30,16 @@
     - Gotenberg のメモリの上限は、仮に 1G
     - Gotenberg 9.12 では、CSS のマスクで描いたアイコンは PDF に出る。`printBackground=false` でも背景色が印刷される（単位3で扱う）
   - 回数制限・信頼するプロキシ・`API_PUBLIC_URL`・CORS の設定は消した
-- バックエンドのテストは、`./mvnw test` で通ることを確認済み（154件）
+- バックエンドのテストは、`./mvnw test` で通ることを確認済み（155件）
 - バックエンドのパッケージは `com.surveysheet`
 - フロントの改修を、4つの単位に分けて進めている（「進め方」）。単位1（土台）と単位2（回答）が済んだ
   - 定義の読み込み：型は `types/definition.ts`、API を呼ぶのは `utils/api.ts` の `fetchDefinition`、置き場所は `utils/definition.ts`
   - `main.ts` は、読み込み → タブの名前 → pinia → バージョンの確認（`utils/versionCheck.ts` の `checkVersion`）→ ルーター → マウントの順
   - `index.html` の `<title>` と読み込み中の表示、失敗の画面（`components/LoadErrorPanel.vue`）、ヘッダーの `appName` とアイコンを作った
   - 固定の文言は `data/texts.ts`（`createTexts(scale)`）と `composables/useTexts.ts`。移したのは、ヘッダー・テーマの切り替え・ページが無い画面・失敗の画面・TOP・回答ページ・`AnswerItem`・`ValidationAlert`・`ScaleGuide` の分
-  - アイコンは `components/SurveyIcon.vue`（URL を CSS のマスクで文字色の単色として出す）。ヘッダー・TOP・回答ページで使う
+  - 管理者が指定するアイコンは `components/SurveyIcon.vue`（URL を CSS のマスクで文字色の単色として出す）。ヘッダー・TOP・回答ページで使う
+  - 固定のアイコンは Font Awesome にまとめ、`@lucide/vue` を外した。使うアイコンは `main.ts` の `library.add` に登録し、大きさは `text-*` で決める（`size-*` は効かない）
+    - `components.json` の `iconLibrary` は `lucide` のまま。shadcn-vue の部品を足したときは、中のアイコンを Font Awesome に替える
   - ストア（`stores/useAnswerStore.ts`、ID は `'answer'`）は、`userName`・`selectedGroupIds`・`checkedItems`・`version`・`idempotencyKey` を持つ。項目のキーは `itemKey()`（`グループの id:設問の番号:項目の番号`）
   - ガード（`router/index.ts`）：`versionResetGuard`（バージョンを戻したら TOP へ。共有ビューは除く）、`visibleGroupsGuard`（回答ページに表示するグループが無ければ TOP へ）、`requiresAnswersGuard`
   - 開発の環境は、Vite のプロキシで `/api` を中継する（`API_PROXY_TARGET`）。開発の compose のフロントに `API_PROXY_TARGET=http://backend:8080` を書いた
@@ -54,7 +58,7 @@
   - PDF の構成（描画役は Gotenberg だけ、描画役が開く URL、状態の持ち方、PDF がまだ無いときの 404、`sheet_pdfs`、同時に頼む数と待ち行列）。生成は PDF のボタンを押したときに始める
   - フロントの読み込みと状態（読み込みの場所、タブの名前、読み込み中の表示、失敗したときの表示、定義の API の応答の置き場所、型の名前、API の呼び方、回答の状態の形、タブの間で同期しないこと、バージョンの確認）
   - 画面の固定の文言（`texts.ts` の形、関数で文を作る書き方、尺度の名前を差し込む6つの文）
-  - アイコン（`appIcon`・`groupIcons`。管理者が置く SVG ファイルの名前で指定し、既定値は無し）
+  - アイコン（`appIcon`・`groupIcons`。Font Awesome のクラス名の形で指定し、既定値は無し）
   - CSV はバックエンドで作る。星の表示と凡例はフロントで作る
   - CSV と PDF のファイル名（表示設定の `fileName` を共用、`Content-Disposition` の形、使えない文字の置き換え）、CSV の BOM、時間帯（`TZ`）
   - 名前の上限は管理者が設定する。管理者に渡す設定ファイルは `config.json`
@@ -74,7 +78,6 @@
   2. 回答（済み）：見直しで無くしたもののバックエンドの削除、アイコン、ストアの形、TOP、回答ページ、入力の検証、ルーターのガード
   3. 結果と共有：組み立ての API での表示、保存と名前の固定、URL 共有・CSV・PDF の新しい API、共有ビュー、クエリ方式の削除、名前の先頭の文字の確認の削除、409 の戻し方、最初からやり直すボタン
   4. e2e：モックとロケーター
-- 単位3の前に、固定のアイコンを Lucide にまとめ、Font Awesome を外す。GitHub のアイコンだけは別の手段で入れる（手段は未決）
 - ファイルの中の名前は、そのファイルを書き換える単位で変える
 - 固定の文言は、各単位で、その単位で書き換える画面の分を `texts.ts` に移す。文面の変更も、そのファイルを書き換える単位で行う
 - 単位3が終わるまで、結果ページとそのテストは動かなくてよい
@@ -93,8 +96,7 @@
 
 ## 次の作業の候補
 
-- 固定のアイコンを Lucide にまとめる（単位3の前）。決めることは GitHub のアイコンの入れ方から
-- その後、フロントの単位3（結果と共有）。決めること（下の一覧）から
+- フロントの単位3（結果と共有）。決めること（下の一覧）から
 
 ## 単位3（結果と共有）で行うこと
 
@@ -201,7 +203,7 @@ e2e のロケーター（`data-slot`）。
   - 両方の間違いがある定義では、期待するエラーはスキーマの分だけになる（コードの規則は、スキーマの違反が0件のときだけ確かめるため）
   - フロントのテスト用の定義（`src/testing/definition.ts`）と、バックエンドの応答を突き合わせるかも、このときに考える
 - CI でスキーマを Ajv の strict モードで読み込むか（CI を検討するときに決める）
-  - 使う場合は、`ajv.addKeyword("patternErrorMessage")` で登録する
+  - 使う場合は、`ajv.addKeyword` で `patternErrorMessage` と `errorMessage` を登録する
 - 2つ目のサンプル定義のテーマ（機能の改修が終わってから選ぶ）
   - `selectableGroups` が0件の構成にすると、看板の例も示せる
   - 候補：研修・イベントの満足度（参加したセッションをチェックする）、社内ツールの利用状況、店舗・サービスの評価
