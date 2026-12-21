@@ -1,88 +1,102 @@
-import type { Download, Locator, Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
-import type { CategorySelection } from '@/types'
+import { SHARED_PAGE } from '../mocks'
+import type { SavedAnswer } from '../testData'
 
-const STORAGE_KEY = 'survey'
+/** `useAnswerStore` の保存先のキー（ストアの ID） */
+const STORAGE_KEY = 'answer'
 
 export class ResultPage {
   readonly page: Page
   readonly heading: Locator
   readonly nameInput: Locator
+  readonly editNameButton: Locator
   readonly shareButton: Locator
+  readonly returnButton: Locator
   readonly guestHint: Locator
-  readonly nameError: Locator
   readonly buttonGroup: Locator
   readonly errorHeading: Locator
+  readonly itemCards: Locator
+  readonly menu: Locator
+  readonly urlDialog: Locator
+  readonly restartDialog: Locator
 
   constructor(page: Page) {
     this.page = page
-    this.heading = page.getByRole('heading', { name: /様のスキルシート/ })
-    this.nameInput = page.getByRole('textbox', { name: /お名前/ })
+    this.heading = page.getByRole('heading', { level: 2, name: /のアンケート$/ })
+    this.nameInput = page.getByRole('textbox', { name: /^名前/ })
+    this.editNameButton = page.getByRole('button', { name: '名前を編集する' })
     this.shareButton = page.getByRole('button', { name: '結果を印刷/共有' })
+    this.returnButton = page.getByRole('button', { name: 'トップへ戻る' })
     // Reka の Tooltip は role="tooltip" を VisuallyHidden な span に付け、
     // そこに aria-hidden="true" も付ける。getByRole('tooltip') は既定の
     // includeHidden: false に弾かれて見つからないため、目に見える側を data-slot で取る。
     this.guestHint = page.locator('[data-slot="tooltip-content"]')
-    // 見た目は Tooltip に合わせているが、guestHint と取り違えないよう専用の data-slot で取る
-    this.nameError = page.locator('[data-slot="name-error"]')
     this.buttonGroup = page.locator('[data-slot="result-actions"]')
-    this.errorHeading = page.locator('[data-slot="state-panel-title"]')
+    this.errorHeading = page.locator('[data-slot="error-panel-title"]')
+    this.itemCards = page.locator('[data-slot="item-card"]')
+    this.menu = page.getByRole('menu')
+    this.urlDialog = page.getByRole('dialog', { name: 'URL共有' })
+    this.restartDialog = page.getByRole('alertdialog', { name: '最初からやり直しますか？' })
   }
 
-  /** id= 経由（バックエンド連携）での共有ビュー表示 */
-  async gotoWithId(id: string): Promise<void> {
-    await this.page.goto(`/#/result?id=${id}`)
-  }
-
-  /** data= 経由（フロントエンド完結）での共有ビュー表示 */
-  async gotoWithData(encoded: string): Promise<void> {
-    await this.page.goto(`/#/result?data=${encoded}`)
+  /** 共有リンクを開く */
+  async gotoShared(): Promise<void> {
+    await this.page.goto(SHARED_PAGE)
   }
 
   /**
-   * UI操作（Top→Survey→Resultのクリック）を経由せず、
-   * ストアの状態を直接 localStorage に書き込んでからResultPageへ遷移する。
-   * data=/id= と異なり通常ビュー（isSharedView: false）になるため、
-   * ShareMenu等の編集用UIが必要なテストではこちらを使う。
+   * TOP と設問の画面を操作せず、回答をブラウザに直接書き込んで結果ページを開く。
+   * 書き込みはページを読み込むたびに走るので、すでに保存があれば何もしない。
    */
-  async seedAndGoto(state: { userName: string; selections: CategorySelection[] }): Promise<void> {
-    const persisted = {
-      userName: state.userName,
-      selections: state.selections,
-      savedSheetId: null,
-      savedDataSnapshot: '',
-    }
-
+  async seedAndGoto(answer: SavedAnswer): Promise<void> {
     await this.page.addInitScript(
       ({ key, value }) => {
-        window.localStorage.setItem(key, value)
+        if (window.localStorage.getItem(key) === null) window.localStorage.setItem(key, value)
       },
-      { key: STORAGE_KEY, value: JSON.stringify(persisted) },
+      { key: STORAGE_KEY, value: JSON.stringify(answer) },
     )
     await this.page.goto('/#/result')
   }
 
-  /**
-   * 名前入力→blur後、useNameCommitのconfirmDelayMs（既定2000ms）経過を待って確定させる。
-   * 「名前を編集する」ボタンの出現（phase: editable）を確定の合図として待つ。
-   */
+  /** 名前を入力し、確定する（「名前を編集する」が出る）まで待つ */
   async fillName(name: string): Promise<void> {
     await this.nameInput.fill(name)
     await this.nameInput.blur()
-    await this.page.getByRole('button', { name: '名前を編集する' }).waitFor({ state: 'visible' })
+    await this.editNameButton.waitFor({ state: 'visible' })
+  }
+
+  menuItem(name: string | RegExp): Locator {
+    return this.page.getByRole('menuitem', { name })
   }
 
   async openShareMenu(): Promise<void> {
     await this.shareButton.click()
-    await this.page.getByRole('menu').waitFor({ state: 'visible' })
+    await this.menu.waitFor({ state: 'visible' })
+  }
+
+  async openReturnMenu(): Promise<void> {
+    await this.returnButton.click()
+    await this.menu.waitFor({ state: 'visible' })
+  }
+
+  async openUrlDialog(): Promise<void> {
+    await this.openShareMenu()
+    await this.menuItem('URL共有').click()
+    await this.urlDialog.waitFor({ state: 'visible' })
+  }
+
+  async openRestartDialog(): Promise<void> {
+    await this.openReturnMenu()
+    await this.menuItem('最初からやり直す').click()
+    await this.restartDialog.waitFor({ state: 'visible' })
   }
 
   /**
-   * ゲスト（名前未入力）状態の共有ボタンをクリックする。
+   * 名前が未入力のときの共有ボタンをクリックする。
    *
    * `BaseButton` は `inactive` prop で `aria-disabled="true"` を付ける。
-   * Playwright 1.60 の `getAriaDisabled()` はこれを無効と判定し、
-   * `click()` のアクショナビリティ検査が `enabled` を待ち続けてタイムアウトする。
+   * Playwright の `click()` はこれを無効と判定し、`enabled` を待ち続けてタイムアウトする。
    * アプリ側は意図的にクリックを受けて名前入力欄へ誘導するため、force で検査を外す。
    */
   async clickShareButtonAsGuest(): Promise<void> {
@@ -90,27 +104,11 @@ export class ResultPage {
     await this.shareButton.click({ force: true })
   }
 
-  async downloadCsv(): Promise<Download> {
-    const downloadPromise = this.page.waitForEvent('download')
-    await this.page.getByRole('menuitem', { name: 'CSVとして保存' }).click()
-    return downloadPromise
-  }
-
-  async copyUrl(): Promise<void> {
-    await this.page.getByRole('menuitem', { name: 'URLをコピー' }).click()
-  }
-
-  async print(): Promise<void> {
-    await this.openShareMenu()
-    await this.page.getByRole('menuitem', { name: '印刷する' }).click()
-  }
-
-  skillCard(index = 0): Locator {
-    return this.page.locator('[data-slot="skill-card"]').nth(index)
-  }
-
-  /** 「名前を編集する」ボタンから再編集を開始する（editableフェーズ中のみ有効） */
-  async startNameEdit(): Promise<void> {
-    await this.page.getByRole('button', { name: '名前を編集する' }).click()
+  /**
+   * ファイルの URL が開かれるのを待つ。
+   * WebKit は `page.route` で返した応答をダウンロードとして扱わず、`download` イベントが起きない
+   */
+  async waitForDownload(path: string): Promise<void> {
+    await this.page.waitForRequest(path)
   }
 }

@@ -7,7 +7,7 @@ test('カテゴリ選択から結果表示まで', async ({ page }) => {
   await installCursor(page)
   await page.goto('/')
 
-  const engineerCard = page.locator('[data-slot="category-card"]').filter({
+  const engineerCard = page.locator('[data-slot="group-card"]').filter({
     has: page.getByRole('checkbox', { name: 'プログラマ / ITエンジニア' }),
   })
   await engineerCard.waitFor()
@@ -22,12 +22,12 @@ test('カテゴリ選択から結果表示まで', async ({ page }) => {
   await submitButton.waitFor()
   await page.waitForTimeout(300)
 
-  // 回答は helpers.ts の SURVEY_SELECTIONS と揃える
+  // 回答は helpers.ts の CHECKED_ITEMS と揃える
   await answerSkill(page, 'Slack', 4)
   await answerSkill(page, 'TypeScript', 4)
   await slowClick(page, submitButton)
 
-  await page.locator('[data-slot="skill-card"]').first().waitFor()
+  await page.locator('[data-slot="item-card"]').first().waitFor()
   // 結果を見せる時間
   await page.waitForTimeout(1200)
 

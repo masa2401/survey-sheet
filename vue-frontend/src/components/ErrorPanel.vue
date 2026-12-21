@@ -9,7 +9,7 @@ defineProps<Props>()
  ルート要素を複数にすると属性が付かなくなるため、単一ルートを保つこと。 -->
 <template>
   <div
-    data-slot="state-panel"
+    data-slot="error-panel"
     class="flex flex-1 items-center justify-center px-4 py-16"
   >
     <div class="w-full max-w-xl rounded-xl border bg-card p-8 text-center shadow-sm sm:p-12">
@@ -18,7 +18,7 @@ defineProps<Props>()
       </div>
       <slot name="lead" />
       <h2
-        data-slot="state-panel-title"
+        data-slot="error-panel-title"
         class="text-2xl font-bold"
       >
         {{ title }}

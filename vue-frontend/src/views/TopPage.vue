@@ -78,13 +78,13 @@ const focusFirstCard = (): void => {
       </h2>
 
       <div
-        data-slot="category-cards"
+        data-slot="group-cards"
         class="mt-8 grid gap-4 sm:grid-cols-2 2xl:gap-6"
       >
         <label
           v-for="group in selectableGroups"
           :key="group.id"
-          data-slot="category-card"
+          data-slot="group-card"
           class="group relative flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-input bg-card px-6 pt-6 pb-8 text-center shadow-sm transition-colors hover:border-ring has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 2xl:gap-4 2xl:px-8 2xl:pt-8 2xl:pb-10"
         >
           <input
@@ -101,7 +101,7 @@ const focusFirstCard = (): void => {
             class="size-14 2xl:size-16"
           />
           <h3
-            data-slot="category-card-title"
+            data-slot="group-card-title"
             class="text-lg font-bold 2xl:text-xl"
           >
             {{ group.label }}
@@ -109,7 +109,7 @@ const focusFirstCard = (): void => {
           <p
             v-if="group.description"
             :id="`${group.id}-desc`"
-            data-slot="category-card-description"
+            data-slot="group-card-description"
             class="text-sm leading-relaxed text-muted-foreground group-has-checked:text-primary-foreground 2xl:text-base"
           >
             {{ group.description }}

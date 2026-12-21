@@ -12,52 +12,49 @@ const styleOf = (locator: Locator, property: string): Promise<string> =>
   locator.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property)
 
 test.describe('選択状態の見た目', () => {
-  test('カテゴリカードを選択すると背景色がハイライトされる', async ({ topPage }) => {
+  test('グループのカードを選択すると背景色がハイライトされる', async ({ topPage }) => {
     await topPage.goto()
-    const engineerCard = topPage.categoryCard('プログラマ / ITエンジニア')
-    const checkbox = topPage.categoryCheckbox('プログラマ / ITエンジニア')
+    const card = topPage.groupCard('選べるグループ1')
+    const checkbox = topPage.groupCheckbox('選べるグループ1')
 
     await expect(checkbox).not.toBeChecked()
-    const before = await styleOf(engineerCard, 'background-color')
+    const before = await styleOf(card, 'background-color')
 
-    await engineerCard.click()
+    await card.click()
 
     await expect(checkbox).toBeChecked()
-    await expect.poll(() => styleOf(engineerCard, 'background-color')).not.toBe(before)
+    await expect.poll(() => styleOf(card, 'background-color')).not.toBe(before)
   })
 
   test('カード選択時、タイトルと説明文の文字色が反転する', async ({ topPage }) => {
     await topPage.goto()
 
-    const engineerCard = topPage.categoryCard('プログラマ / ITエンジニア')
-    const checkbox = topPage.categoryCheckbox('プログラマ / ITエンジニア')
-    const title = engineerCard.locator('[data-slot="category-card-title"]')
-    const description = engineerCard.locator('[data-slot="category-card-description"]')
+    const card = topPage.groupCard('選べるグループ1')
+    const checkbox = topPage.groupCheckbox('選べるグループ1')
+    const title = card.locator('[data-slot="group-card-title"]')
+    const description = card.locator('[data-slot="group-card-description"]')
 
     const titleBefore = await styleOf(title, 'color')
     const descriptionBefore = await styleOf(description, 'color')
 
-    await engineerCard.click()
+    await card.click()
 
     await expect(checkbox).toBeChecked()
     await expect.poll(() => styleOf(title, 'color')).not.toBe(titleBefore)
     await expect.poll(() => styleOf(description, 'color')).not.toBe(descriptionBefore)
   })
 
-  test('習熟度ボタン選択時、AnswerItemのlevel-buttonが実際にハイライトされる', async ({
-    topPage,
-    surveyPage,
-  }) => {
+  test('評価を選ぶと、選んだ段階がハイライトされる', async ({ topPage, surveyPage }) => {
     await topPage.goto()
     await topPage.submit()
 
-    await surveyPage.checkAnswer('Slack')
+    await surveyPage.checkItem('ツールA')
 
-    const level3 = surveyPage.levelRadio(3)
+    const level3 = surveyPage.levelRadio('ツールA', 3)
     await expect(level3).toHaveAttribute('data-state', 'unchecked')
     const before = await styleOf(level3, 'background-color')
 
-    await surveyPage.selectLevel(3)
+    await surveyPage.selectLevel('ツールA', 3)
 
     await expect(level3).toHaveAttribute('data-state', 'checked')
     await expect.poll(() => styleOf(level3, 'background-color')).not.toBe(before)

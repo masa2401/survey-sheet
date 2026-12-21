@@ -177,11 +177,11 @@ const nameHeading = useTemplateRef<InstanceType<typeof EditableNameHeading>>('na
               <li
                 v-for="item in question.items"
                 :key="item.id"
-                data-slot="skill-card"
+                data-slot="item-card"
                 class="border-l-2 border-border py-1 pl-3 print:break-inside-avoid"
               >
                 <div
-                  data-slot="skill-info"
+                  data-slot="item-info"
                   class="flex items-center justify-between gap-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-1"
                 >
                   <span class="font-medium">{{ item.label }}</span>
