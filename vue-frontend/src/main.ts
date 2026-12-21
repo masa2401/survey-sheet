@@ -5,15 +5,26 @@ import { faGithub } from '@fortawesome/free-brands-svg-icons'
 import { faCopy, faHouse } from '@fortawesome/free-regular-svg-icons'
 import {
   faArrowLeft,
+  faArrowPointer,
   faArrowRight,
   faArrowUpRightFromSquare,
   faCheck,
   faCircleExclamation,
+  faCircleInfo,
   faFileCsv,
+  faFilePdf,
+  faLightbulb,
+  faMagnifyingGlass,
+  faMoon,
   faPen,
+  faPenToSquare,
   faPrint,
+  faRotateRight,
+  faShareNodes,
   faSpinner,
+  faSun,
   faTriangleExclamation,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { createPinia } from 'pinia'
@@ -23,6 +34,8 @@ import App from './App.vue'
 import './assets/index.css'
 import './assets/print.css'
 import router from './router'
+import { getDefinition, loadDefinition } from './utils/definition'
+import { checkVersion } from './utils/versionCheck'
 
 library.add(
   faPen,
@@ -36,14 +49,35 @@ library.add(
   faCheck,
   faCopy,
   faFileCsv,
+  faFilePdf,
+  faShareNodes,
+  faXmark,
   faSpinner,
+  faRotateRight,
+  faCircleInfo,
+  faArrowPointer,
+  faLightbulb,
+  faMagnifyingGlass,
+  faMoon,
+  faSun,
+  faPenToSquare,
   faGithub,
 )
 
-const pinia = createPinia()
-pinia.use(piniaPluginPersistedstate)
-const app = createApp(App)
-app.component('FontAwesomeIcon', FontAwesomeIcon)
-app.use(router)
-app.use(pinia)
-app.mount('#app')
+const bootstrap = async () => {
+  // 成功・失敗のどちらでもマウントする。失敗したときは App.vue が失敗の画面を出す
+  await loadDefinition()
+  const definition = getDefinition()
+  if (definition) document.title = definition.display.appName
+
+  const pinia = createPinia()
+  pinia.use(piniaPluginPersistedstate)
+  const app = createApp(App)
+  app.component('FontAwesomeIcon', FontAwesomeIcon)
+  app.use(pinia)
+  checkVersion()
+  app.use(router)
+  app.mount('#app')
+}
+
+void bootstrap()

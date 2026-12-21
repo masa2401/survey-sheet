@@ -2,11 +2,6 @@ import { computed, ref, watch } from 'vue'
 
 import { useTimeoutFn } from '@vueuse/core'
 
-import { FORMULA_PREFIX } from '@/utils/constants'
-
-/** どの記号が使えないかを利用者が判断できるよう、対象を文面に明記する */
-const INVALID_PREFIX_MESSAGE = '先頭に = + - @ は使用できません'
-
 export type NameCommitPhase = 'inputting' | 'confirming' | 'editable' | 'locked'
 
 export interface UseNameCommitOptions {
@@ -21,10 +16,7 @@ export const useNameCommit = (initialName: string, options: UseNameCommitOptions
   const phase = ref<NameCommitPhase>(initialName.trim() ? 'locked' : 'inputting')
   const draft = ref<string>(initialName)
   const hasUsedEdit = ref<boolean>(false)
-
-  const errorMessage = computed<string>(() =>
-    FORMULA_PREFIX.test(draft.value.trim()) ? INVALID_PREFIX_MESSAGE : '',
-  )
+  let committedName = initialName
 
   const lockTimeout = useTimeoutFn(
     () => {
@@ -35,8 +27,8 @@ export const useNameCommit = (initialName: string, options: UseNameCommitOptions
   )
 
   const finalizeCommit = (): void => {
-    const trimmed = draft.value.trim()
-    onCommit(trimmed)
+    committedName = draft.value.trim()
+    onCommit(committedName)
 
     if (hasUsedEdit.value) {
       phase.value = 'locked'
@@ -52,7 +44,6 @@ export const useNameCommit = (initialName: string, options: UseNameCommitOptions
   const requestCommit = (): void => {
     if (phase.value !== 'inputting') return
     if (!draft.value.trim()) return
-    if (errorMessage.value) return
 
     phase.value = 'confirming'
     confirmTimeout.start()
@@ -71,6 +62,22 @@ export const useNameCommit = (initialName: string, options: UseNameCommitOptions
     phase.value = 'inputting'
   }
 
+  /** 入力中・確定待ちの名前を、待たずに確定する。空欄なら何もしない */
+  const commitDraft = (): void => {
+    if (phase.value !== 'inputting' && phase.value !== 'confirming') return
+    if (!draft.value.trim()) return
+    confirmTimeout.stop()
+    finalizeCommit()
+  }
+
+  /** 編集の猶予の途中でも固定する。確定していない入力は、最後に確定した名前に戻す */
+  const lock = (): void => {
+    confirmTimeout.stop()
+    lockTimeout.stop()
+    draft.value = committedName
+    phase.value = 'locked'
+  }
+
   watch(draft, () => {
     if (phase.value === 'confirming') {
       cancelPendingCommit()
@@ -85,10 +92,11 @@ export const useNameCommit = (initialName: string, options: UseNameCommitOptions
     draft,
     isNameInputting,
     showEditButton,
-    errorMessage,
     editableWindowMs,
     requestCommit,
     cancelPendingCommit,
     startEdit,
+    commitDraft,
+    lock,
   }
 }

@@ -1,195 +1,171 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
-
-import { TriangleAlert } from '@lucide/vue'
 
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
 import EditableNameHeading from '@/components/EditableNameHeading.vue'
-import LevelLegend from '@/components/LevelLegend.vue'
+import ErrorPanel from '@/components/ErrorPanel.vue'
+import LoadErrorPanel from '@/components/LoadErrorPanel.vue'
 import ResultSkeleton from '@/components/ResultSkeleton.vue'
-import ShareButton from '@/components/ShareButton.vue'
-import StatePanel from '@/components/StatePanel.vue'
-import { resolveCategoryIcon } from '@/components/icons/categoryIcons'
+import ReturnMenu from '@/components/ReturnMenu.vue'
+import ScaleGuide from '@/components/ScaleGuide.vue'
+import ShareMenu from '@/components/ShareMenu.vue'
+import SurveyIcon from '@/components/SurveyIcon.vue'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useAppNavigation } from '@/composables/useAppNavigation'
-import { useMergedSurvey } from '@/composables/useMergedSurvey'
-import { useSurveyStore } from '@/stores/useSurveyStore'
-import type { SurveyState } from '@/types'
-import { fetchSheet, isBackendEnabled } from '@/utils/api'
-import { LEVEL_LABELS } from '@/utils/constants'
-import { getSurveyStateFromQuery, getIdFromQuery } from '@/utils/shareUtils'
-import { normalizeSurveyState } from '@/utils/surveyState'
+import { useNavigation } from '@/composables/useNavigation'
+import { useTexts } from '@/composables/useTexts'
+import { useAnswerStore } from '@/stores/useAnswerStore'
+import type { SheetGroup } from '@/types'
+import { fetchSheet, previewSheet } from '@/utils/api'
+import { getDefinition } from '@/utils/definition'
+import { waitForImages } from '@/utils/images'
+import { getIdFromQuery } from '@/utils/shareUtils'
+import { toRequestGroups } from '@/utils/sheetRequest'
+import { toStars } from '@/utils/stars'
+import { restartWithNewVersion } from '@/utils/versionCheck'
 
-const store = useSurveyStore()
+const store = useAnswerStore()
+const t = useTexts()
+const { visitTop, visitSurvey } = useNavigation()
 
-/**
- * 共有リンクで開いたシート。閲覧者自身の作成データ（ストア、localStorage に永続化される）とは分けて、
- * この画面の中だけで持つ。画面を離れれば破棄されるため、閲覧者のデータを上書きしない
- */
-const sharedState = ref<SurveyState | null>(null)
-const { mergedCategories } = useMergedSurvey(
-  () => sharedState.value?.selections ?? store.selections,
-)
+// 読み込みに失敗したときは App.vue が失敗の画面を出すので、この画面では定義がある
+const definition = getDefinition()!
+const levelCount = definition.display.scale.levels.length
+// スキーマの規則で、見出しは必ず {name} で始まる
+const headingSuffix = definition.display.result.heading.slice('{name}'.length)
 
-const { goToTop, goToSurvey: goBack } = useAppNavigation()
-
-type ErrorReason = 'expired' | 'notfound' | 'error'
-
-type PageStatus =
+type PageState =
   | { type: 'loading' }
   | { type: 'ready' }
-  | { type: 'error'; reason: ErrorReason; expiryDays?: number }
+  | { type: 'ownError' }
+  | { type: 'sharedError'; title: string; message: string }
 
-const pageStatus = ref<PageStatus>({ type: 'loading' })
-const route = useRoute()
-const sharedId = getIdFromQuery(route.query)
-const urlData = getSurveyStateFromQuery(route.query)
-const isSharedView = (!!sharedId && isBackendEnabled()) || urlData !== null
+const pageState = ref<PageState>({ type: 'loading' })
+const groups = ref<SheetGroup[]>([])
+/** 共有リンクで開いたシートの名前。閲覧者自身の名前（ストア）とは分けて持つ */
+const sharedName = ref<string>('')
+const sharedId = getIdFromQuery(useRoute().query)
+const isSharedView = sharedId !== null
 
-onMounted(async () => {
-  if (sharedId && isBackendEnabled()) {
-    const result = await fetchSheet(sharedId)
-    if (result.status === 'success') {
-      sharedState.value = normalizeSurveyState(result.data)
-      pageStatus.value = { type: 'ready' }
-      return
-    }
-    if (result.status === 'expired') {
-      pageStatus.value = { type: 'error', reason: result.status, expiryDays: result.expiryDays }
-      return
-    }
-    if (result.status === 'notfound' || result.status === 'error') {
-      pageStatus.value = { type: 'error', reason: result.status }
-      return
-    }
-  }
+const iconUrl = (groupId: string): string | null => definition.icons.groups[groupId] ?? null
 
-  if (urlData) {
-    sharedState.value = normalizeSurveyState(urlData)
-  }
-  pageStatus.value = { type: 'ready' }
-})
+// Gotenberg は書体の読み込みしか待たないので、アイコンの画像を読み終えてから準備ができたことにする
+const isPdfReady = ref<boolean>(false)
 
-const handleNameCommitted = async (name: string): Promise<void> => {
-  store.setUserName(name)
-  if (!isBackendEnabled()) return
-  try {
-    await store.getSavedIdOrSave()
-  } catch (error) {
-    console.error('プリフェッチ用の保存エラー:', error)
-  }
+const showGroups = async (sheetGroups: SheetGroup[]): Promise<void> => {
+  groups.value = sheetGroups
+  pageState.value = { type: 'ready' }
+  await waitForImages(sheetGroups.flatMap((group) => iconUrl(group.id) ?? []))
+  isPdfReady.value = true
 }
 
-const displayName = computed(
-  () => (sharedState.value ? sharedState.value.userName : store.userName) || 'Guest',
-)
-
-// ─── 分岐処理 ──────────────────────────────────────────────────────────────
-
-const displayCategories = computed(() => {
-  if (pageStatus.value.type !== 'ready') return []
-
-  return mergedCategories.value
-    .filter((cat) => cat.isChecked)
-    .map((cat) => ({
-      ...cat,
-      questions: cat.questions
-        .map((q) => ({
-          ...q,
-          answers: q.answers.filter((a) => a.isChecked),
-        }))
-        .filter((q) => q.answers.length > 0),
-    }))
-    .filter((cat) => cat.questions.length > 0)
-})
-
-const ERROR_TITLES: Record<ErrorReason, string> = {
-  expired: 'リンクの有効期限が切れています',
-  notfound: 'リンクが見つかりません',
-  error: '読み込みに失敗しました',
+const loadShared = async (id: string): Promise<void> => {
+  const result = await fetchSheet(id)
+  if (result.status === 'success') {
+    sharedName.value = result.userName
+    await showGroups(result.groups)
+    return
+  }
+  if (result.status === 'expired') {
+    const { title, message } = t.result.expired
+    pageState.value = { type: 'sharedError', title, message: message(result.expiryDays) }
+    return
+  }
+  const { title, message } = result.status === 'notFound' ? t.result.notFound : t.loadError
+  pageState.value = { type: 'sharedError', title, message }
 }
 
-const errorTitle = computed(() =>
-  pageStatus.value.type === 'error' ? ERROR_TITLES[pageStatus.value.reason] : '',
+const loadOwn = async (): Promise<void> => {
+  const result = await previewSheet({
+    version: store.version,
+    groups: toRequestGroups(definition.survey.groups, store.checkedItems),
+  })
+  if (result.status === 'success') {
+    await showGroups(result.data.groups)
+    return
+  }
+  if (result.status === 'versionMismatch') {
+    restartWithNewVersion()
+    return
+  }
+  pageState.value = { type: 'ownError' }
+}
+
+onMounted(() => (sharedId === null ? loadOwn() : loadShared(sharedId)))
+
+const displayName = computed<string>(
+  () => (isSharedView ? sharedName.value : store.userName) || t.result.guestName,
 )
 
-const errorMessage = computed(() => {
-  const status = pageStatus.value
-  if (status.type !== 'error') return ''
-
-  const messages: Record<ErrorReason, string> = {
-    expired: `共有リンクの有効期限（${status.expiryDays}日間）が切れています。`,
-    notfound: 'お探しのスキルシートは存在しないか、削除された可能性があります。',
-    error: '一時的な問題で読み込めませんでした。時間をおいて再度お試しください。',
-  }
-  return messages[status.reason]
-})
+const nameHeading = useTemplateRef<InstanceType<typeof EditableNameHeading>>('nameHeading')
 </script>
 
 <!--
-  `data-pdf-ready` / `data-pdf-error` は AWS Lambda（aws-lambda/src/index.ts）の
-  PDF生成が描画完了を判定するための契約属性。Puppeteer はこの2つだけを見るため、
+  `data-pdf-ready` / `data-pdf-error` は、Gotenberg が描画完了を判定するための契約属性。
+  判定の式（GotenbergPdfRenderer.java の WAIT_FOR_EXPRESSION）はこの2つだけを見るため、
   レイアウト都合でクラス名や構造を変えても壊れない。属性名の変更・削除を行う場合は
-  Lambda 側も同時に変更すること。
-  StatePanel は単一ルートの子コンポーネントのため、`data-pdf-error` はルート要素へフォールスルーする。
+  判定の式も同時に変更すること。
+  ErrorPanel は単一ルートの子コンポーネントのため、`data-pdf-error` はルート要素へフォールスルーする。
 -->
 <template>
   <div
-    v-if="pageStatus.type !== 'error'"
-    :data-pdf-ready="pageStatus.type === 'ready' || undefined"
+    v-if="pageState.type === 'loading' || pageState.type === 'ready'"
+    :data-pdf-ready="isPdfReady || undefined"
     class="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:py-14 print:max-w-none print:p-0"
   >
-    <Card class="print:break-inside-avoid print:rounded-none print:shadow-none">
+    <Card
+      class="print:break-inside-avoid print:rounded-none print:bg-transparent print:shadow-none"
+    >
       <CardContent class="space-y-4">
         <div class="flex items-center justify-center gap-2">
           <Skeleton
-            v-if="pageStatus.type === 'loading'"
+            v-if="pageState.type === 'loading'"
             class="h-9 w-72 max-w-full sm:h-10"
           />
           <h2
             v-else-if="isSharedView"
             class="text-center text-3xl font-extrabold sm:text-4xl print:break-after-avoid print:text-2xl"
           >
-            {{ displayName }} 様のスキルシート
+            {{ displayName }}{{ headingSuffix }}
           </h2>
           <EditableNameHeading
             v-else
+            ref="nameHeading"
             :initial-name="store.userName"
             :display-name="displayName"
-            @commit="handleNameCommitted"
+            :suffix="headingSuffix"
+            @commit="store.setUserName"
           />
         </div>
-        <LevelLegend />
+        <ScaleGuide />
       </CardContent>
     </Card>
 
     <div class="mt-8 space-y-6 print:mt-4 print:space-y-4">
-      <ResultSkeleton v-if="pageStatus.type === 'loading'" />
+      <ResultSkeleton v-if="pageState.type === 'loading'" />
 
       <!-- WebKit は column フレックスのページ分割に対応しておらず、中の break-inside: avoid が効かない。
        印刷時はブロックにして分割できるようにし、効かなくなる gap の代わりに mt-4 で間隔を取る -->
       <Card
-        v-for="category in displayCategories"
-        :key="category.id"
-        class="gap-4 print:block print:rounded-none print:py-4 print:[&>*+*]:mt-4"
+        v-for="group in groups"
+        :key="group.id"
+        class="gap-4 print:block print:rounded-none print:bg-transparent print:py-4 print:shadow-none print:[&>*+*]:mt-4"
       >
         <CardHeader>
           <div class="flex items-center justify-center gap-2">
-            <component
-              :is="resolveCategoryIcon(category.key)"
-              class="size-8 shrink-0 print:size-7"
-              aria-hidden="true"
+            <SurveyIcon
+              :url="iconUrl(group.id)"
+              class="size-8 print:size-7"
             />
             <CardTitle class="text-xl font-bold sm:text-2xl print:break-after-avoid print:text-lg">
-              {{ category.label }}
+              {{ group.label }}
             </CardTitle>
           </div>
         </CardHeader>
         <CardContent class="space-y-6 print:space-y-4">
           <div
-            v-for="question in category.questions"
+            v-for="question in group.questions"
             :key="question.id"
           >
             <h4
@@ -199,23 +175,25 @@ const errorMessage = computed(() => {
             </h4>
             <ul class="space-y-3 print:space-y-2">
               <li
-                v-for="answer in question.answers"
-                :key="answer.label"
-                data-slot="skill-card"
+                v-for="item in question.items"
+                :key="item.id"
+                data-slot="item-card"
                 class="border-l-2 border-border py-1 pl-3 print:break-inside-avoid"
               >
                 <div
-                  data-slot="skill-info"
+                  data-slot="item-info"
                   class="flex items-center justify-between gap-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-1"
                 >
-                  <span class="font-medium">{{ answer.label }}</span>
+                  <span class="font-medium">{{ item.label }}</span>
                   <span class="flex shrink-0 items-center max-sm:justify-between">
                     <span
                       class="text-lg text-rating print:text-base print:text-current print:[print-color-adjust:exact]"
                     >
-                      {{ LEVEL_LABELS[(answer.value ?? 0) - 1]?.stars }}
+                      {{ toStars(item.value, levelCount) }}
                     </span>
-                    <span class="text-xs text-muted-foreground">&nbsp;({{ answer.value }}/5)</span>
+                    <span class="text-xs text-muted-foreground"
+                      >&nbsp;{{ t.result.value(item.value, levelCount) }}</span
+                    >
                   </span>
                 </div>
               </li>
@@ -231,53 +209,52 @@ const errorMessage = computed(() => {
       <template v-if="!isSharedView">
         <AnimatedIconButton
           icon="fa-solid fa-arrow-left"
-          label="修正する"
+          :label="t.result.edit"
           animation-type="beat"
           variant="secondary"
-          @click="goBack"
+          @click="visitSurvey"
         />
 
-        <ShareButton />
-
-        <AnimatedIconButton
-          icon="fa-regular fa-house"
-          label="トップへ戻る"
-          animation-type="beat"
-          variant="secondary"
-          @click="goToTop"
+        <ShareMenu
+          @save="nameHeading?.commitDraft()"
+          @saved="nameHeading?.lock()"
         />
+
+        <ReturnMenu />
       </template>
 
       <template v-else>
         <AnimatedIconButton
           icon="fa-solid fa-pen"
-          label="自分のスキルシートを作成"
+          :label="t.result.startOwn"
           animation-type="beat"
-          @click="goToTop"
+          @click="visitTop"
         />
       </template>
     </div>
   </div>
 
-  <StatePanel
+  <LoadErrorPanel v-else-if="pageState.type === 'ownError'" />
+
+  <ErrorPanel
     v-else
     data-pdf-error
-    :title="errorTitle"
+    :title="pageState.title"
   >
     <template #icon>
-      <TriangleAlert
-        class="size-12"
-        aria-hidden="true"
+      <font-awesome-icon
+        icon="fa-solid fa-triangle-exclamation"
+        class="text-5xl"
       />
     </template>
-    <template #message>{{ errorMessage }}</template>
+    <template #message>{{ pageState.message }}</template>
     <template #actions>
       <AnimatedIconButton
         icon="fa-regular fa-house"
-        label="トップへ戻る"
+        :label="t.common.backToTop"
         animation-type="beat"
-        @click="goToTop"
+        @click="visitTop"
       />
     </template>
-  </StatePanel>
+  </ErrorPanel>
 </template>

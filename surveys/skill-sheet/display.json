@@ -1,6 +1,8 @@
 {
   "$schema": "../../schema/display.schema.json",
   "appName": "スキルシート作成ページ",
+  "appIcon": "fa-solid fa-pen-to-square",
+  "fileName": "{name}様_スキルシート_{date}",
   "scale": {
     "name": "習熟度",
     "levels": [
@@ -12,9 +14,9 @@
     ]
   },
   "groupIcons": {
-    "common": "briefcase",
-    "engineer": "monitor",
-    "designer": "palette"
+    "common": "fa-solid fa-briefcase",
+    "engineer": "fa-solid fa-desktop",
+    "designer": "fa-solid fa-palette"
   },
   "top": {
     "heading": "該当するカテゴリを選択してください(複数選択可)"
@@ -23,7 +25,6 @@
     "heading": "{name} 様のスキルシート"
   },
   "csv": {
-    "fileName": "{name}様_スキルシート_{date}",
     "itemHeading": "スキル・技術要素"
   }
 }

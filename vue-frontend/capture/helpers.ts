@@ -1,8 +1,7 @@
 import { type CDPSession, type Locator, type Page, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-
-import type { CategorySelection } from '@/types'
 
 /** 取り込み画像と変換結果の出力先（.gitignore 対象）。`convert.mjs` / `publish.mjs` と揃える */
 const OUTPUT_DIR = fileURLToPath(new URL('./output/', import.meta.url))
@@ -11,19 +10,7 @@ const OUTPUT_DIR = fileURLToPath(new URL('./output/', import.meta.url))
  * 撮影で使う回答。survey-flow の操作結果（Slack 4 / TypeScript 4）と同じ内容で、
  * share-flow と暖機はこれを投入して結果ページから始める。
  */
-export const SURVEY_SELECTIONS: CategorySelection[] = [
-  {
-    categoryId: 1,
-    isChecked: true,
-    questions: [{ questionId: 2, answers: [{ answerId: 1, isChecked: true, value: 4 }] }],
-  },
-  {
-    categoryId: 2,
-    isChecked: true,
-    questions: [{ questionId: 1, answers: [{ answerId: 5, isChecked: true, value: 4 }] }],
-  },
-  { categoryId: 3, isChecked: false, questions: [] },
-]
+export const CHECKED_ITEMS = { 'common:2:1': 4, 'engineer:1:5': 4 }
 
 interface ScreencastFrame {
   /** 取り込み先フォルダ内のファイル名 */
@@ -213,20 +200,24 @@ export const answerSkill = async (page: Page, label: string, level: number): Pro
 
 /**
  * 回答済みの状態を localStorage に書き込んでから結果ページを開く。
- * 保存形式は `src/stores/useSurveyStore.ts` の persist 設定に合わせる。
+ * 保存形式は `src/stores/useAnswerStore.ts` の persist 設定に合わせる。
  */
 export const seedAndGotoResult = async (
   page: Page,
-  selections: CategorySelection[],
+  checkedItems: Record<string, number>,
 ): Promise<void> => {
+  const definition = await page.request.get('/api/survey')
+  // バージョンが定義と違うと、アプリが回答を初期値に戻す
+  const { version } = (await definition.json()) as { version: string }
   const persisted = {
     userName: '',
-    selections,
-    savedSheetId: null,
-    savedDataSnapshot: '',
+    selectedGroupIds: ['engineer'],
+    checkedItems,
+    version,
+    idempotencyKey: randomUUID(),
   }
   await page.addInitScript((value) => {
-    window.localStorage.setItem('survey', value)
+    window.localStorage.setItem('answer', value)
   }, JSON.stringify(persisted))
   await page.goto('/#/result')
 }

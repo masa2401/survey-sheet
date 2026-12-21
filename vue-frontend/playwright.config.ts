@@ -35,7 +35,6 @@ export default defineConfig({
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
     env: {
-      VITE_API_BASE_URL: 'http://localhost:9999',
       // PDF生成のポーリング間隔を短縮する（本番既定は 2,000ms）。
       // reuseExistingServer が効いて既存の dev サーバへ相乗りすると反映されないので、
       // e2e を回す前に手動起動した dev サーバは止めておくこと。

@@ -29,18 +29,9 @@
   </scm>
   <properties>
     <java.version>25</java.version>
+    <!-- 上げるときは schema/icons.schema.json も揃える（IconSchemaTest が確かめる） -->
+    <font-awesome.version>7.3.1</font-awesome.version>
   </properties>
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>software.amazon.awssdk</groupId>
-        <artifactId>bom</artifactId>
-        <version>2.47.3</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -118,16 +109,26 @@
     </dependency>
 
     <dependency>
-      <groupId>software.amazon.awssdk</groupId>
-      <artifactId>lambda</artifactId>
-    </dependency>
-
-    <dependency>
-      <groupId>software.amazon.awssdk</groupId>
-      <artifactId>s3</artifactId>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>3.0.9</version>
     </dependency>
   </dependencies>
   <build>
+    <!-- 定義ファイルの JSON Schema は、リポジトリ直下の schema/ を正とし、クラスパスに取り込む -->
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <resource>
+        <directory>../schema</directory>
+        <targetPath>schema</targetPath>
+      </resource>
+      <resource>
+        <directory>${project.build.directory}/font-awesome/META-INF/resources/webjars/fortawesome__fontawesome-free/${font-awesome.version}</directory>
+        <targetPath>font-awesome</targetPath>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -142,6 +143,31 @@
             </path>
           </annotationProcessorPaths>
         </configuration>
+      </plugin>
+      <!-- 依存に入れるとパッケージ全体が含まれるので、アイコンの SVG とライセンスだけを取り出す -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>unpack-font-awesome</id>
+            <phase>generate-resources</phase>
+            <goals>
+              <goal>unpack</goal>
+            </goals>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.webjars.npm</groupId>
+                  <artifactId>fortawesome__fontawesome-free</artifactId>
+                  <version>${font-awesome.version}</version>
+                </artifactItem>
+              </artifactItems>
+              <includes>**/svgs/**,**/LICENSE.txt</includes>
+              <outputDirectory>${project.build.directory}/font-awesome</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.springframework.boot</groupId>

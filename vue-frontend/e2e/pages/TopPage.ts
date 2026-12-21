@@ -13,18 +13,16 @@ export class TopPage {
     await this.page.goto('/')
   }
 
-  categoryCheckbox(categoryLabel: string): Locator {
-    return this.page.getByRole('checkbox', { name: categoryLabel })
+  groupCheckbox(label: string): Locator {
+    return this.page.getByRole('checkbox', { name: label })
   }
 
-  categoryCard(categoryLabel: string): Locator {
-    return this.page
-      .locator('[data-slot="category-card"]')
-      .filter({ has: this.categoryCheckbox(categoryLabel) })
+  groupCard(label: string): Locator {
+    return this.page.locator('[data-slot="group-card"]').filter({ has: this.groupCheckbox(label) })
   }
 
-  async selectCategory(categoryLabel: string): Promise<void> {
-    await this.categoryCard(categoryLabel).click()
+  async selectGroup(label: string): Promise<void> {
+    await this.groupCard(label).click()
   }
 
   async submit(): Promise<void> {

@@ -2,27 +2,50 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { testDefinition } from '@/testing/definition'
+import { getDefinition } from '@/utils/definition'
+
 import EditableNameHeading from './EditableNameHeading.vue'
+
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
 
 const renderHeading = (props = {}) =>
   render(EditableNameHeading, {
-    props: { initialName: '', displayName: 'Guest', ...props },
+    props: { initialName: '', displayName: 'Guest', suffix: 'のアンケート', ...props },
+    global: { stubs: { 'font-awesome-icon': true } },
   })
 
-const nameInput = () => screen.getByRole('textbox', { name: 'お名前（20文字まで）' })
+const nameInput = () => screen.getByRole('textbox', { name: '名前（20文字まで）' })
 
-const queryNameInput = () => screen.queryByRole('textbox', { name: 'お名前（20文字まで）' })
+const queryNameInput = () => screen.queryByRole('textbox', { name: '名前（20文字まで）' })
 
 const nameDisplay = (container: Element) => container.querySelector('[data-slot="name-display"]')
 
 const editButton = () => screen.getByRole('button', { name: '名前を編集する' })
 
 describe('EditableNameHeading', () => {
+  beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
+  })
+
   // ─── 表示 ────────────────────────────────────────────────────
 
   it('displayName が見出しに表示される', () => {
     renderHeading()
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Guest 様のスキルシート')
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Guestのアンケート')
+  })
+
+  it('名前の文字数の上限は、定義の API の値を使う', () => {
+    vi.mocked(getDefinition).mockReturnValue({
+      ...testDefinition,
+      limits: { userNameMaxLength: 5 },
+    })
+    renderHeading()
+
+    expect(screen.getByRole('textbox', { name: '名前（5文字まで）' })).toHaveAttribute(
+      'maxlength',
+      '5',
+    )
   })
 
   it('initialName が空の場合、最初から編集可能（readonly ではない）', () => {
@@ -43,9 +66,7 @@ describe('EditableNameHeading', () => {
 
     await rerender({ displayName: '更新後の名前' })
 
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
-      '更新後の名前 様のスキルシート',
-    )
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('更新後の名前のアンケート')
     expect(nameInput()).toHaveValue('入力中')
   })
 
@@ -59,6 +80,19 @@ describe('EditableNameHeading', () => {
     await fireEvent.keyDown(input, { key: 'Enter' })
 
     expect(blurSpy).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['変換の途中に届く Enter', { isComposing: true }],
+    ['変換が終わってから届く Enter（Safari）', { isComposing: false, keyCode: 229 }],
+  ])('%s では blur されない', async (_, init) => {
+    renderHeading()
+    const input = screen.getByRole('textbox')
+    input.focus()
+
+    await fireEvent.keyDown(input, { key: 'Enter', ...init })
+
+    expect(input).toHaveFocus()
   })
 
   it('Enter以外のキーでは blur されない', async () => {

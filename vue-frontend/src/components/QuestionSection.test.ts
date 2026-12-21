@@ -1,91 +1,86 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { itemKey, useAnswerStore } from '@/stores/useAnswerStore'
+import { testDefinition } from '@/testing/definition'
+import type { Question } from '@/types'
+import { getDefinition } from '@/utils/definition'
 
 import QuestionSection from './QuestionSection.vue'
 
-/**
- * `@testing-library/vue` には `findComponent` が無いため、
- * 子の emit を起点にしたい箇所はクリック駆動のスタブへ差し替える。
- */
-const ANSWER_ITEM_STUB = {
-  props: {
-    answerId: Number,
-    label: String,
-    isChecked: Boolean,
-    value: Number,
-    isFlagged: Boolean,
-  },
-  emits: ['update:answer'],
-  template: `<button
-      :data-flagged="isFlagged"
-      @click="$emit('update:answer', { answerId, patch: { isChecked: true } })"
-    >{{ label }}</button>`,
-}
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
 
-const mockQuestion = {
-  id: 1,
-  title: 'テスト質問',
-  prompt: '当てはまるものを選択してください。',
-  answers: [
-    { id: 1, label: '回答A', isChecked: false },
-    { id: 2, label: '回答B', isChecked: true, value: 3 as const },
-  ],
-}
+const QUESTION = testDefinition.survey.groups[0]!.questions[0] as Question
 
-const renderQuestionSection = (propsOverrides = {}) =>
+const TOOL_A = itemKey('common', 1, 1)
+const TOOL_B = itemKey('common', 1, 2)
+
+const WARNING_TEXT = '評価を選択してください'
+
+const renderSection = (props: { questionNumber?: number; invalidItemIds?: number[] } = {}) =>
   render(QuestionSection, {
-    props: { question: mockQuestion, questionNumber: 1, ...propsOverrides },
-    global: { stubs: { AnswerItem: ANSWER_ITEM_STUB } },
+    props: { groupId: 'common', question: QUESTION, questionNumber: 1, ...props },
+    global: { stubs: { 'font-awesome-icon': true } },
   })
-
-const answerButton = (label: string) => screen.getByRole('button', { name: label })
 
 describe('QuestionSection', () => {
-  // ─── 表示 ────────────────────────────────────────────────────
-
-  it('タイトルが Q番号付きで表示される', () => {
-    renderQuestionSection()
-    expect(screen.getByText('Q1. テスト質問')).toBeInTheDocument()
+  beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
+    setActivePinia(createPinia())
   })
 
-  it('questionNumber に応じて Q番号が変わる', () => {
-    renderQuestionSection({ questionNumber: 5 })
-    expect(screen.getByText('Q5. テスト質問')).toBeInTheDocument()
+  it('見出しを Q 番号つきで出し、設問の文を出す', () => {
+    renderSection({ questionNumber: 3 })
+
+    expect(screen.getByRole('heading', { name: 'Q3. ツール' })).toBeInTheDocument()
+    expect(screen.getByText('使ったことのあるツールを選んでください。')).toBeInTheDocument()
   })
 
-  it('設問文が表示される', () => {
-    renderQuestionSection()
-    expect(screen.getByText('当てはまるものを選択してください。')).toBeInTheDocument()
+  it('項目の数だけ、チェックボックスを出す', () => {
+    renderSection()
+
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+    expect(screen.getByRole('checkbox', { name: 'ツールA' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'ツールB' })).toBeInTheDocument()
   })
 
-  it('回答の数だけ AnswerItem が表示される', () => {
-    renderQuestionSection()
-    expect(screen.getAllByRole('button')).toHaveLength(2)
-  })
-
-  // ─── emit の中継 ──────────────────────────────────────────────
-
-  it('AnswerItem から update:answer を受け取ると update:answer を emit する', async () => {
+  it('チェックと評価を、ストアに直接書き込む', async () => {
     const user = userEvent.setup()
-    const { emitted } = renderQuestionSection()
+    renderSection()
+    const store = useAnswerStore()
 
-    await user.click(answerButton('回答B'))
+    await user.click(screen.getByRole('checkbox', { name: 'ツールA' }))
+    await user.click(screen.getByRole('radio', { name: '評価 5: 高い' }))
 
-    expect(emitted()['update:answer']![0]).toEqual([{ answerId: 2, patch: { isChecked: true } }])
+    expect(store.checkedItems).toEqual({ [TOOL_A]: 5 })
   })
 
-  // ─── flaggedAnswerIds の伝播 ──────────────────────────────────
+  it('ストアのチェックと評価を、各項目に反映する', () => {
+    const store = useAnswerStore()
+    store.setItemChecked(TOOL_B, true)
+    store.setItemValue(TOOL_B, 2)
+    renderSection()
 
-  it('flaggedAnswerIds 未指定なら、どの AnswerItem も指摘済みにならない', () => {
-    renderQuestionSection()
-    expect(answerButton('回答A')).toHaveAttribute('data-flagged', 'false')
-    expect(answerButton('回答B')).toHaveAttribute('data-flagged', 'false')
+    expect(screen.getByRole('checkbox', { name: 'ツールB' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: '評価 2: やや低い' })).toBeChecked()
   })
 
-  it('flaggedAnswerIds に含まれる回答だけが指摘済みになる', () => {
-    renderQuestionSection({ flaggedAnswerIds: [2] })
-    expect(answerButton('回答A')).toHaveAttribute('data-flagged', 'false')
-    expect(answerButton('回答B')).toHaveAttribute('data-flagged', 'true')
+  it('指摘した項目のうち、いまも評価が未選択のものだけに警告を出す', () => {
+    const store = useAnswerStore()
+    store.setItemChecked(TOOL_A, true)
+    store.setItemChecked(TOOL_B, true)
+    store.setItemValue(TOOL_B, 3)
+    renderSection({ invalidItemIds: [1, 2] })
+
+    expect(screen.getAllByText(WARNING_TEXT)).toHaveLength(1)
+  })
+
+  it('指摘が無ければ、評価が未選択でも警告を出さない', () => {
+    useAnswerStore().setItemChecked(TOOL_A, true)
+    renderSection()
+
+    expect(screen.queryByText(WARNING_TEXT)).not.toBeInTheDocument()
   })
 })

@@ -7,6 +7,13 @@ import { configDefaults, defineConfig } from 'vitest/config'
 export default defineConfig({
   base: '/',
   plugins: [vue(), vueDevTools(), tailwindcss()],
+  server: {
+    proxy: {
+      '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
+    },
+    // compose の中では、Gotenberg が http://frontend:5173 でページを開く
+    allowedHosts: ['frontend'],
+  },
   test: {
     environment: 'jsdom',
     globals: true,

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import {
-  SURVEY_SELECTIONS,
+  CHECKED_ITEMS,
   createRecorder,
   forwardConsoleErrors,
   installCursor,
@@ -16,8 +16,8 @@ test('名前入力からPDFダウンロードの活性化まで', async ({ page 
   forwardConsoleErrors(page)
   await installCursor(page)
   // survey-flow の続きとして見せるため、同じ回答から始める
-  await seedAndGotoResult(page, SURVEY_SELECTIONS)
-  await page.locator('[data-slot="skill-card"]').first().waitFor()
+  await seedAndGotoResult(page, CHECKED_ITEMS)
+  await page.locator('[data-slot="item-card"]').first().waitFor()
   await recorder.start()
   await page.waitForTimeout(800)
 

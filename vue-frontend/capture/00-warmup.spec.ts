@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test'
 
 import {
-  SURVEY_SELECTIONS,
+  CHECKED_ITEMS,
   forwardConsoleErrors,
   seedAndGotoResult,
   waitForPdfSettled,
 } from './helpers'
 
 /**
- * 撮影の前に本番のバックエンド（Railway）と PDF 生成（Lambda）を起動しておく。
+ * 撮影の前に本番のバックエンドと PDF 生成（Gotenberg）を起動しておく。
  * コールドスタート中は生成がアプリ側の打ち切り（60秒）に間に合わず失敗するため、
  * ここで一度 PDF を作り切ってから share-flow を撮影する。
  * 実行順は `playwright.capture.config.ts` の warmup プロジェクトで指定する。取り込みはしない。
@@ -18,7 +18,7 @@ test('本番環境の暖機', async ({ page }) => {
   test.setTimeout(180_000)
   forwardConsoleErrors(page)
 
-  await seedAndGotoResult(page, SURVEY_SELECTIONS)
+  await seedAndGotoResult(page, CHECKED_ITEMS)
   const nameInput = page.getByRole('textbox', { name: /お名前/ })
   await nameInput.fill('山田太郎')
   await nameInput.press('Enter')

@@ -1,176 +1,74 @@
-import LZString from 'lz-string'
+import type { LocationQuery } from 'vue-router'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { SurveyState } from '@/types'
-
-import {
-  copyToClipboard,
-  createShareUrl,
-  createShareUrlById,
-  decodeSurveyState,
-  encodeSurveyState,
-  getIdFromQuery,
-  getSurveyStateFromQuery,
-} from './shareUtils'
-
-const mockSurveyState: SurveyState = {
-  userName: 'テストユーザー',
-  selections: [
-    {
-      categoryId: 1,
-      isChecked: true,
-      questions: [
-        {
-          questionId: 1,
-          answers: [{ answerId: 1, isChecked: true, value: 3 }],
-        },
-      ],
-    },
-  ],
-}
-
-describe('encodeSurveyState', () => {
-  it('エンコード結果が文字列で返る', () => {
-    const result = encodeSurveyState(mockSurveyState)
-    expect(typeof result).toBe('string')
-  })
-
-  it('空のuserNameはエンコードできる', () => {
-    const data = { ...mockSurveyState, userName: '' }
-    const result = encodeSurveyState(data)
-    expect(result).not.toBeNull()
-  })
-
-  it('JSON変換に失敗した場合、encodeSurveyStateはnullを返す', () => {
-    const stringifySpy = vi.spyOn(JSON, 'stringify').mockImplementation(() => {
-      throw new Error('boom')
-    })
-    expect(encodeSurveyState(mockSurveyState)).toBeNull()
-    stringifySpy.mockRestore()
-  })
-
-  it('encodeSurveyStateが失敗した場合、createShareUrlは例外を投げる', () => {
-    const stringifySpy = vi.spyOn(JSON, 'stringify').mockImplementation(() => {
-      throw new Error('boom')
-    })
-    expect(() => createShareUrl(mockSurveyState)).toThrow('データのエンコードに失敗しました')
-    stringifySpy.mockRestore()
-  })
-})
-
-describe('decodeSurveyState', () => {
-  it('エンコード→デコードで元のデータに戻る', () => {
-    const encoded = encodeSurveyState(mockSurveyState)!
-    const decoded = decodeSurveyState(encoded)
-    expect(decoded).toEqual(mockSurveyState)
-  })
-
-  it('不正な文字列はnullを返す', () => {
-    const result = decodeSurveyState('invalid-string')
-    expect(result).toBeNull()
-  })
-})
-
-describe('createShareUrl', () => {
-  const url = createShareUrl(mockSurveyState)
-
-  it('data パラメータを含む URL が生成される', () => {
-    expect(url).toContain('data=')
-  })
-
-  it('result ページへのハッシュが含まれる', () => {
-    expect(url).toContain('#/result')
-  })
-})
-
-describe('createShareUrlById', () => {
-  it('id パラメータを含む結果ページの URL が生成される', () => {
-    const url = new URL(createShareUrlById('abc-123'))
-    expect(url.hash).toBe('#/result?id=abc-123')
-    expect(url.search).toBe('')
-  })
-
-  it('クエリ方式の URL と同じ基準（現在のページ）で組み立てられる', () => {
-    const byId = new URL(createShareUrlById('abc-123'))
-    const byData = new URL(createShareUrl(mockSurveyState))
-    expect(byId.origin + byId.pathname).toBe(byData.origin + byData.pathname)
-  })
-})
-
-describe('getSurveyStateFromQuery', () => {
-  it('data パラメータがあればデコードして返す', () => {
-    const encoded = encodeSurveyState(mockSurveyState)!
-    expect(getSurveyStateFromQuery({ data: encoded })).toEqual(mockSurveyState)
-  })
-
-  it('同名のパラメータが複数ある場合は先頭の値を使う', () => {
-    const encoded = encodeSurveyState(mockSurveyState)!
-    expect(getSurveyStateFromQuery({ data: [encoded, 'invalid-string'] })).toEqual(mockSurveyState)
-  })
-
-  it('クエリが空の場合は null を返す', () => {
-    expect(getSurveyStateFromQuery({})).toBeNull()
-  })
-
-  it('data パラメータが無い場合は null を返す', () => {
-    expect(getSurveyStateFromQuery({ id: 'abc' })).toBeNull()
-  })
-
-  it('壊れたデータの場合は null を返す', () => {
-    expect(getSurveyStateFromQuery({ data: 'invalid-string' })).toBeNull()
-  })
-
-  it('構造が不正なデータの場合は null を返す', () => {
-    const encoded = LZString.compressToEncodedURIComponent(JSON.stringify({ foo: 'bar' }))
-    expect(getSurveyStateFromQuery({ data: encoded })).toBeNull()
-  })
-})
+import { copyFromInput, getIdFromQuery } from './shareUtils'
 
 describe('getIdFromQuery', () => {
-  it('id パラメータがあれば返す', () => {
-    expect(getIdFromQuery({ id: 'abc123' })).toBe('abc123')
+  it('id の値を返す', () => {
+    expect(getIdFromQuery({ id: 'sheet-1' })).toBe('sheet-1')
   })
 
-  it('同名のパラメータが複数ある場合は先頭の値を返す', () => {
-    expect(getIdFromQuery({ id: ['abc123', 'def456'] })).toBe('abc123')
+  it('id が複数ある場合は先頭を返す', () => {
+    expect(getIdFromQuery({ id: ['first', 'second'] })).toBe('first')
   })
 
-  it('id パラメータが無い場合は null を返す', () => {
-    expect(getIdFromQuery({ data: 'xxx' })).toBeNull()
-  })
+  it.each<LocationQuery>([{}, { id: null }, { valid: 'x' }])(
+    'id が無ければ null を返す（%o）',
+    (query) => {
+      expect(getIdFromQuery(query)).toBeNull()
+    },
+  )
 })
 
-describe('copyToClipboard', () => {
-  const mockWriteText = vi.fn()
+describe('copyFromInput', () => {
+  let input: HTMLInputElement
+  const execCommand = vi.fn<(command: string) => boolean>()
 
   beforeEach(() => {
-    mockWriteText.mockResolvedValue(undefined)
-    vi.stubGlobal('navigator', {
-      clipboard: { writeText: mockWriteText },
-    })
+    input = document.createElement('input')
+    input.value = 'https://example.com/#/result?id=1'
+    document.body.append(input)
+    // jsdom は execCommand を実装していない
+    document.execCommand = execCommand
+    execCommand.mockReset()
   })
 
   afterEach(() => {
+    input.remove()
     vi.unstubAllGlobals()
   })
 
-  it('コピー成功時に true を返す', async () => {
-    const result = await copyToClipboard('https://example.com')
-    expect(result).toBe(true)
-    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('https://example.com')
+  const stubClipboard = (clipboard: unknown) => vi.stubGlobal('navigator', { clipboard })
+
+  it('標準の方法でコピーできれば、それだけで終える', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    stubClipboard({ writeText })
+
+    expect(await copyFromInput(input)).toBe(true)
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(input.value)
+    expect(execCommand).not.toHaveBeenCalled()
   })
 
-  it('コピー失敗時に false を返す', async () => {
-    vi.stubGlobal('navigator', {
-      clipboard: { writeText: mockWriteText.mockRejectedValue(new Error('denied')) },
+  it.each([
+    ['HTTPS でなく、標準の方法が無い', undefined],
+    ['標準の方法が断られた', { writeText: vi.fn().mockRejectedValue(new Error('denied')) }],
+  ])('%s ときは、入力欄を選択してコピーする', async (_, clipboard) => {
+    stubClipboard(clipboard)
+    execCommand.mockImplementation(() => {
+      expect(input).toHaveFocus()
+      expect(input.selectionEnd).toBe(input.value.length)
+      return true
     })
-    const result = await copyToClipboard('https://example.com')
-    expect(result).toBe(false)
+
+    expect(await copyFromInput(input)).toBe(true)
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith('copy')
   })
 
-  it('clipboard が未サポートの場合は false を返す', async () => {
-    vi.stubGlobal('navigator', { clipboard: undefined })
-    const result = await copyToClipboard('https://example.com')
-    expect(result).toBe(false)
+  it('どちらの方法でもコピーできなければ false を返す', async () => {
+    stubClipboard(undefined)
+    execCommand.mockReturnValue(false)
+
+    expect(await copyFromInput(input)).toBe(false)
   })
 })

@@ -26,7 +26,7 @@ describe('ThemeToggle', () => {
 
   it('クリックで配色が切り替わり、aria-pressed が追従する', async () => {
     const user = userEvent.setup()
-    render(ThemeToggle)
+    render(ThemeToggle, { global: { stubs: { 'font-awesome-icon': true } } })
     const wasDark = isDarkApplied()
 
     await user.click(screen.getByRole('button'))
@@ -37,7 +37,7 @@ describe('ThemeToggle', () => {
 
   it('アクセシブル名が現在の配色に応じた切り替え先を示す', async () => {
     const user = userEvent.setup()
-    render(ThemeToggle)
+    render(ThemeToggle, { global: { stubs: { 'font-awesome-icon': true } } })
     expect(screen.getByRole('button', { name: expectedLabel() })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button'))

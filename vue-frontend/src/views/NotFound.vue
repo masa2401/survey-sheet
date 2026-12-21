@@ -1,35 +1,39 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue'
-
 import AnimatedIconButton from '@/components/AnimatedIconButton.vue'
-import StatePanel from '@/components/StatePanel.vue'
-import { useAppNavigation } from '@/composables/useAppNavigation'
+import ErrorPanel from '@/components/ErrorPanel.vue'
+import { useNavigation } from '@/composables/useNavigation'
+import { useTexts } from '@/composables/useTexts'
 
-const { goToTop } = useAppNavigation()
+const { visitTop } = useNavigation()
+const t = useTexts()
 </script>
 
 <template>
-  <StatePanel title="ページが見つかりません">
+  <ErrorPanel :title="t.notFound.title">
     <template #icon>
-      <Search
-        class="size-12"
-        aria-hidden="true"
+      <font-awesome-icon
+        icon="fa-solid fa-magnifying-glass"
+        class="text-5xl"
       />
     </template>
     <template #lead>
       <p class="mb-2 text-5xl font-extrabold text-muted-foreground">404</p>
     </template>
     <template #message>
-      お探しのページは存在しないか、<br />
-      移動または削除された可能性があります。
+      <template
+        v-for="(line, index) in t.notFound.messageLines"
+        :key="index"
+      >
+        <br v-if="index > 0" />{{ line }}
+      </template>
     </template>
     <template #actions>
       <AnimatedIconButton
         icon="fa-regular fa-house"
-        label="トップへ戻る"
+        :label="t.common.backToTop"
         animation-type="bounce"
-        @click="goToTop"
+        @click="visitTop"
       />
     </template>
-  </StatePanel>
+  </ErrorPanel>
 </template>

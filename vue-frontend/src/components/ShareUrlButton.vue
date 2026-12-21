@@ -1,63 +1,55 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { useSuccessFeedback } from '@/composables/useSuccessFeedback'
-import { useSurveyStore } from '@/stores/useSurveyStore'
-import { isBackendEnabled } from '@/utils/api'
-import { copyToClipboard, createShareUrl, createShareUrlById } from '@/utils/shareUtils'
+import { useFailureFeedback } from '@/composables/useFailureFeedback'
+import type { SaveSheet } from '@/composables/useSheetSave'
+import { useTexts } from '@/composables/useTexts'
+import { shareSheet } from '@/utils/api'
 
-import MenuItemButton from './MenuItemButton.vue'
+import ShareMenuItem from './ShareMenuItem.vue'
 
-const store = useSurveyStore()
+interface Props {
+  save: SaveSheet
+}
+
+const { save } = defineProps<Props>()
+const emit = defineEmits<{ shared: [url: string] }>()
+
+const t = useTexts()
 const isSaving = ref<boolean>(false)
+const { failure, trigger: showFailure } = useFailureFeedback()
 
-const emit = defineEmits<{ done: [] }>()
-const { success: copySuccess, trigger } = useSuccessFeedback(() => emit('done'))
-
-const copyAndNotify = async (url: string) => {
-  const success = await copyToClipboard(url)
-  if (success) {
-    trigger()
-  }
-}
-
-const handleCopy = async () => {
+const handleClick = async (): Promise<void> => {
   isSaving.value = true
-
-  try {
-    const url = isBackendEnabled()
-      ? createShareUrlById(await store.getSavedIdOrSave())
-      : createShareUrl(store.surveyState)
-    await copyAndNotify(url)
-  } catch (error) {
-    console.error('URL生成エラー:', error)
-    await copyAndNotify(createShareUrl(store.surveyState))
-  } finally {
-    isSaving.value = false
+  const sheet = await save(shareSheet)
+  isSaving.value = false
+  if (!sheet) {
+    showFailure()
+    return
   }
+  emit('shared', sheet.shareUrl)
 }
 
-const icon = computed(() => {
-  if (copySuccess.value) return 'fa-solid fa-check'
+const icon = computed<string>(() => {
   if (isSaving.value) return 'fa-solid fa-spinner'
-  return 'fa-regular fa-copy'
+  if (failure.value) return 'fa-solid fa-triangle-exclamation'
+  return 'fa-solid fa-share-nodes'
 })
-const text = computed(() => {
-  if (copySuccess.value) return 'コピー完了'
-  if (isSaving.value) return '保存中...'
-  return 'URLをコピー'
+const text = computed<string>(() => {
+  if (isSaving.value) return t.common.saving
+  if (failure.value) return t.common.saveFailed
+  return t.shareMenu.url
 })
-const feedback = computed(() => (copySuccess.value ? 'success' : undefined))
 </script>
 
 <template>
-  <MenuItemButton
+  <ShareMenuItem
     :icon="icon"
     :text="text"
-    :feedback="feedback"
+    :feedback="failure ? 'error' : undefined"
     :spin="isSaving"
     :disabled="isSaving"
     :close-on-select="false"
-    @click="handleCopy"
+    @click="handleClick"
   />
 </template>

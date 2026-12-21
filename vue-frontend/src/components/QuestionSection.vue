@@ -1,21 +1,22 @@
 <script setup lang="ts">
-import type { MergedQuestion, StarLevel } from '@/types'
+import { itemKey, useAnswerStore } from '@/stores/useAnswerStore'
+import type { Question } from '@/types'
 
 import AnswerItem from './AnswerItem.vue'
 
 interface Props {
-  question: MergedQuestion
+  groupId: string
+  question: Question
   questionNumber: number
-  flaggedAnswerIds?: number[]
+  /** 送信時に指摘した項目の番号 */
+  invalidItemIds?: number[]
 }
 
-const { question, questionNumber, flaggedAnswerIds = [] } = defineProps<Props>()
+const { groupId, question, questionNumber, invalidItemIds = [] } = defineProps<Props>()
 
-const emit = defineEmits<{
-  'update:answer': [
-    payload: { answerId: number; patch: { isChecked?: boolean; value?: StarLevel } },
-  ]
-}>()
+const store = useAnswerStore()
+
+const keyOf = (itemId: number): string => itemKey(groupId, question.id, itemId)
 </script>
 
 <template>
@@ -24,14 +25,14 @@ const emit = defineEmits<{
     <p class="text-sm text-muted-foreground">{{ question.prompt }}</p>
     <div class="mt-4 flex flex-col gap-4">
       <AnswerItem
-        v-for="answer in question.answers"
-        :key="answer.id"
-        :answer-id="answer.id"
-        :label="answer.label"
-        :is-checked="answer.isChecked"
-        :value="answer.value"
-        :is-flagged="flaggedAnswerIds.includes(answer.id)"
-        @update:answer="emit('update:answer', $event)"
+        v-for="item in question.items"
+        :key="item.id"
+        :label="item.label"
+        :checked="keyOf(item.id) in store.checkedItems"
+        :value="store.checkedItems[keyOf(item.id)]"
+        :invalid="invalidItemIds.includes(item.id) && store.checkedItems[keyOf(item.id)] === null"
+        @update:checked="store.setItemChecked(keyOf(item.id), $event)"
+        @update:value="store.setItemValue(keyOf(item.id), $event)"
       />
     </div>
   </section>

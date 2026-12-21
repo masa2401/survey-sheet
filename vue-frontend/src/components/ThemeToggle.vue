@@ -1,28 +1,24 @@
 <script setup lang="ts">
-import { Moon, Sun } from '@lucide/vue'
-
-import AppButton from '@/components/AppButton.vue'
+import BaseButton from '@/components/BaseButton.vue'
+import { useTexts } from '@/composables/useTexts'
 import { useTheme } from '@/composables/useTheme'
 
 const { isDark, toggleTheme } = useTheme()
+const t = useTexts()
 </script>
 
 <template>
-  <AppButton
+  <BaseButton
     variant="outline"
     size="icon"
-    :aria-label="isDark ? 'ライトテーマに切り替える' : 'ダークテーマに切り替える'"
+    :aria-label="isDark ? t.themeToggle.toLight : t.themeToggle.toDark"
     :aria-pressed="isDark"
     class="print:hidden"
     @click="toggleTheme"
   >
-    <Moon
-      v-if="isDark"
-      class="size-5"
+    <font-awesome-icon
+      :icon="isDark ? 'fa-solid fa-moon' : 'fa-solid fa-sun'"
+      class="text-xl"
     />
-    <Sun
-      v-else
-      class="size-5"
-    />
-  </AppButton>
+  </BaseButton>
 </template>

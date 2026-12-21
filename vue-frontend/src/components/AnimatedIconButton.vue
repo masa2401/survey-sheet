@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppButton from '@/components/AppButton.vue'
+import BaseButton from '@/components/BaseButton.vue'
 
 interface Props {
   icon: string
@@ -13,7 +13,7 @@ defineOptions({ inheritAttrs: false })
 </script>
 
 <template>
-  <AppButton
+  <BaseButton
     v-bind="$attrs"
     size="lg"
     :variant="variant === 'primary' ? 'default' : 'outline'"
@@ -33,7 +33,7 @@ defineOptions({ inheritAttrs: false })
       />
     </span>
     <span class="button-text">{{ label }}</span>
-  </AppButton>
+  </BaseButton>
 </template>
 
 <style scoped>

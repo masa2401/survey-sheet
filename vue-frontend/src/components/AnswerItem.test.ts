@@ -1,94 +1,96 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import AnswerItem from '@/components/AnswerItem.vue'
-import type { StarLevel } from '@/types'
+import { testDefinition } from '@/testing/definition'
+import { getDefinition } from '@/utils/definition'
 
-const WARNING_TEXT = '習熟度を選択してください'
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
+
+const WARNING_TEXT = '評価を選択してください'
 
 const renderAnswerItem = (
-  propsOverrides: {
-    answerId?: number
-    label?: string
-    isChecked?: boolean
-    value?: StarLevel
-    isFlagged?: boolean
-  } = {},
+  props: { checked?: boolean; value?: number | null; invalid?: boolean } = {},
 ) =>
   render(AnswerItem, {
-    props: {
-      answerId: 1,
-      label: 'テスト回答',
-      isChecked: false,
-      ...propsOverrides,
-    },
+    props: { label: 'ツールA', checked: false, ...props },
     global: { stubs: { 'font-awesome-icon': true } },
   })
 
-describe('AnswerItem.vue', () => {
-  // ─── 展開 ────────────────────────────────────────────────────
-
-  it('isChecked が true のとき習熟度選択が表示される', () => {
-    renderAnswerItem({ isChecked: true })
-    expect(screen.getByRole('radiogroup', { name: 'テスト回答 の習熟度' })).toBeInTheDocument()
+describe('AnswerItem', () => {
+  beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
   })
 
-  it('isChecked が false のとき習熟度選択が表示されない', () => {
-    renderAnswerItem({ isChecked: false })
+  // ─── 展開 ────────────────────────────────────────────────────
+
+  it('チェックしているときだけ、評価の選択肢を出す', () => {
+    renderAnswerItem({ checked: true })
+    expect(screen.getByRole('radiogroup', { name: 'ツールA の評価' })).toBeInTheDocument()
+  })
+
+  it('チェックしていないときは、評価の選択肢を出さない', () => {
+    renderAnswerItem()
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
   })
 
-  it('チェックボックスの状態が isChecked と対応する', () => {
-    renderAnswerItem({ isChecked: true })
-    expect(screen.getByRole('checkbox', { name: 'テスト回答' })).toBeChecked()
+  it('チェックボックスの状態が checked と対応する', () => {
+    renderAnswerItem({ checked: true })
+    expect(screen.getByRole('checkbox', { name: 'ツールA' })).toBeChecked()
+  })
+
+  it('選択肢は尺度の段階の数だけ出し、読み上げに段階の説明を入れる', () => {
+    renderAnswerItem({ checked: true })
+
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      '評価 1: 低い',
+      '評価 2: やや低い',
+      '評価 3: ふつう',
+      '評価 4: やや高い',
+      '評価 5: 高い',
+    ])
   })
 
   // ─── 入力 ────────────────────────────────────────────────────
 
-  it('チェックボックス操作時に update:answer が emit される', async () => {
+  it('チェックボックスを押すと update:checked を出す', async () => {
     const user = userEvent.setup()
-    const { emitted } = renderAnswerItem({ answerId: 7, isChecked: false })
+    const { emitted } = renderAnswerItem()
 
-    await user.click(screen.getByRole('checkbox', { name: 'テスト回答' }))
+    await user.click(screen.getByRole('checkbox', { name: 'ツールA' }))
 
-    expect(emitted()['update:answer']![0]).toEqual([{ answerId: 7, patch: { isChecked: true } }])
+    expect(emitted()['update:checked']).toEqual([[true]])
   })
 
-  it('習熟度ボタンを選択すると value が更新される', async () => {
+  it('評価を選ぶと、数値で update:value を出す', async () => {
     const user = userEvent.setup()
-    const { emitted } = renderAnswerItem({ answerId: 7, isChecked: true })
+    const { emitted } = renderAnswerItem({ checked: true })
 
-    expect(screen.getAllByRole('radio')).toHaveLength(5)
-    await user.click(screen.getByRole('radio', { name: /^習熟度 3:/ }))
+    await user.click(screen.getByRole('radio', { name: '評価 4: やや高い' }))
 
-    expect(emitted()['update:answer']![0]).toEqual([{ answerId: 7, patch: { value: 3 } }])
+    expect(emitted()['update:value']).toEqual([[4]])
   })
 
-  it('選択済みの習熟度に aria-checked が付く', () => {
-    renderAnswerItem({ isChecked: true, value: 3 })
-    expect(screen.getByRole('radio', { name: /^習熟度 3:/ })).toBeChecked()
+  it('選んだ評価に印が付く', () => {
+    renderAnswerItem({ checked: true, value: 2 })
+    expect(screen.getByRole('radio', { name: '評価 2: やや低い' })).toBeChecked()
   })
 
-  // ─── 警告テキスト ─────────────────────────────────────────────
+  // ─── 警告 ────────────────────────────────────────────────────
 
-  it('指摘済みかつ習熟度未選択のとき警告テキストが表示される', () => {
-    renderAnswerItem({ isChecked: true, isFlagged: true })
+  it('invalid のときは、尺度の名前を入れた警告を出す', () => {
+    renderAnswerItem({ checked: true, invalid: true })
     expect(screen.getByText(WARNING_TEXT)).toBeInTheDocument()
   })
 
-  it('未指摘なら習熟度未選択でも警告テキストが表示されない', () => {
-    renderAnswerItem({ isChecked: true })
+  it('invalid でなければ、評価が未選択でも警告を出さない', () => {
+    renderAnswerItem({ checked: true })
     expect(screen.queryByText(WARNING_TEXT)).not.toBeInTheDocument()
   })
 
-  it('指摘済みでも習熟度を選択済みなら警告テキストが表示されない', () => {
-    renderAnswerItem({ isChecked: true, value: 3, isFlagged: true })
-    expect(screen.queryByText(WARNING_TEXT)).not.toBeInTheDocument()
-  })
-
-  it('警告テキストは role="alert" を持たない（読み上げは ValidationError に委ねる）', () => {
-    renderAnswerItem({ isChecked: true, isFlagged: true })
+  it('警告は role="alert" を持たない（読み上げは ValidationAlert に任せる）', () => {
+    renderAnswerItem({ checked: true, invalid: true })
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

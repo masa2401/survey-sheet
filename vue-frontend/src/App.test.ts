@@ -5,13 +5,18 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CategorySelection, SurveyState } from '@/types/state'
+import { ROUTES } from '@/router/routes'
+import { testDefinition } from '@/testing/definition'
+import { testSheetGroups } from '@/testing/sheet'
 import * as apiUtils from '@/utils/api'
-import { ROUTES } from '@/utils/constants'
-import { encodeSurveyState } from '@/utils/shareUtils'
+import { getDefinition } from '@/utils/definition'
 import ResultPage from '@/views/ResultPage.vue'
 
 import App from './App.vue'
+
+vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
+// jsdom は画像を読み込まない
+vi.mock('@/utils/images', () => ({ waitForImages: async () => {} }))
 
 /**
  * ページ単体のテストでは `<router-view>` と `<transition mode="out-in">` を通らないため、
@@ -28,20 +33,20 @@ const buildRouter = () =>
     ],
   })
 
-const mockSelections: CategorySelection[] = [
-  {
-    categoryId: 1,
-    isChecked: true,
-    questions: [{ questionId: 1, answers: [{ answerId: 1, isChecked: true, value: 3 }] }],
-  },
-]
-
-const sharedState: SurveyState = { userName: '共有ユーザー', selections: mockSelections }
-
 describe('App（ページ遷移）', () => {
   let router: ReturnType<typeof buildRouter>
 
   beforeEach(async () => {
+    vi.mocked(getDefinition).mockReturnValue(testDefinition)
+    vi.spyOn(apiUtils, 'previewSheet').mockResolvedValue({
+      status: 'success',
+      data: { groups: testSheetGroups },
+    })
+    vi.spyOn(apiUtils, 'fetchSheet').mockResolvedValue({
+      status: 'success',
+      userName: '共有ユーザー',
+      groups: testSheetGroups,
+    })
     router = buildRouter()
     await router.push(ROUTES.RESULT)
   })
@@ -53,7 +58,7 @@ describe('App（ページ遷移）', () => {
           router,
           createTestingPinia({
             stubActions: false,
-            initialState: { survey: { userName: '自分', selections: mockSelections } },
+            initialState: { answer: { userName: '自分', checkedItems: { 'common:1:2': 3 } } },
           }),
         ],
         stubs: {
@@ -62,18 +67,14 @@ describe('App（ページ遷移）', () => {
           TheHeader: true,
           TheFooter: true,
           'font-awesome-icon': true,
-          ShareButton: { template: '<div data-testid="share-button" />' },
-          AnimatedIconButton: {
-            props: ['icon', 'label', 'animationType', 'variant'],
-            emits: ['click'],
-            template: `<button @click="$emit('click')">{{ label }}</button>`,
-          },
+          ShareMenu: { template: '<button>共有メニュー</button>' },
         },
       },
     })
 
+  // 名前の入力欄の見出しは、幅を決めるための非表示の文字を含むので、部分一致で探す
   const findHeading = (name: string) =>
-    screen.findByRole('heading', { name: `${name} 様のスキルシート` })
+    screen.findByRole('heading', { name: new RegExp(`${name}.*のアンケート$`) })
 
   it('結果ページで「修正する」を押すと、アンケートページが描画される', async () => {
     const user = userEvent.setup()
@@ -86,9 +87,8 @@ describe('App（ページ遷移）', () => {
   })
 
   it('エラー画面で「トップへ戻る」を押すと、トップページが描画される', async () => {
-    await router.push({ path: ROUTES.RESULT, query: { id: 'shared-id' } })
-    vi.spyOn(apiUtils, 'isBackendEnabled').mockReturnValue(true)
-    vi.spyOn(apiUtils, 'fetchSheet').mockResolvedValue({ status: 'notfound' })
+    await router.push({ path: ROUTES.RESULT, query: { id: 'sheet-1' } })
+    vi.spyOn(apiUtils, 'fetchSheet').mockResolvedValue({ status: 'notFound' })
     const user = userEvent.setup()
     renderApp()
 
@@ -101,20 +101,41 @@ describe('App（ページ遷移）', () => {
     renderApp()
     await findHeading('自分')
 
-    await router.push({ path: ROUTES.RESULT, query: { data: encodeSurveyState(sharedState)! } })
+    await router.push({ path: ROUTES.RESULT, query: { id: 'sheet-1' } })
 
     expect(await findHeading('共有ユーザー')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '自分のスキルシートを作成' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '自分もアンケートに答える' })).toBeInTheDocument()
   })
 
   it('共有シートから自分の結果ページへクエリだけ変わる遷移をすると、自分のシートに切り替わる', async () => {
-    await router.push({ path: ROUTES.RESULT, query: { data: encodeSurveyState(sharedState)! } })
+    await router.push({ path: ROUTES.RESULT, query: { id: 'sheet-1' } })
     renderApp()
     await findHeading('共有ユーザー')
 
     await router.push(ROUTES.RESULT)
 
     expect(await findHeading('自分')).toBeInTheDocument()
-    expect(screen.getByTestId('share-button')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '共有メニュー' })).toBeInTheDocument()
+  })
+})
+
+describe('App（定義の読み込みに失敗したとき）', () => {
+  beforeEach(() => {
+    vi.mocked(getDefinition).mockReturnValue(null)
+  })
+
+  it('URL に対応するページの代わりに、失敗の画面を表示する', async () => {
+    const router = buildRouter()
+    await router.push(ROUTES.SURVEY)
+
+    render(App, {
+      global: {
+        plugins: [router, createTestingPinia()],
+        stubs: { TheHeader: true, TheFooter: true, 'font-awesome-icon': true },
+      },
+    })
+
+    expect(screen.getByRole('heading', { name: '読み込みに失敗しました' })).toBeInTheDocument()
+    expect(screen.queryByText('アンケートページ')).not.toBeInTheDocument()
   })
 })
