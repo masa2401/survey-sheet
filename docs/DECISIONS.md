@@ -77,7 +77,7 @@
 - 階層の名前は `groups`（グループ）→ `questions`（設問）→ `items`（項目）
 - グループの配列は `alwaysShownGroups`（全員が回答する）と `selectableGroups`（TOP で選んだときだけ出す）
 - グループの名前は `label`、設問の見出しは `title`
-- コード（型・テスト・e2e のロケーター `data-slot="category-card"` など）と DB の名前は、定義の名前に置き換える
+- コード（型・テスト・e2e のロケーターなど）と DB の名前は、定義の名前に置き換える
 - グループの `id`
   - 管理者が文字列で書く（例：`engineer`）。HTML の `id` 属性にも使う
   - `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`

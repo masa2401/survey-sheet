@@ -32,7 +32,7 @@
   - 回数制限・信頼するプロキシ・`API_PUBLIC_URL`・CORS の設定は消した
 - バックエンドのテストは、`./mvnw test` で通ることを確認済み（155件）
 - バックエンドのパッケージは `com.surveysheet`
-- フロントの改修を、4つの単位に分けて進めている（「進め方」）。単位1（土台）・単位2（回答）・単位3（結果と共有）が済んだ
+- フロントの改修は、4つの単位（「進め方」）がすべて済んだ
   - 定義の読み込み：型は `types/definition.ts`、API を呼ぶのは `utils/api.ts` の `fetchDefinition`、置き場所は `utils/definition.ts`
   - `main.ts` は、読み込み → タブの名前 → pinia → バージョンの確認（`utils/versionCheck.ts` の `checkVersion`）→ ルーター → マウントの順
   - `index.html` の `<title>` と読み込み中の表示、失敗の画面（`components/LoadErrorPanel.vue`）、ヘッダーの `appName` とアイコンを作った
@@ -57,8 +57,14 @@
   - 開発の compose と Playwright で、TOP から結果ページまでの流れ、CSV・URL 共有・PDF、名前の固定、共有ビュー、期限切れ、409 と 422、組み立ての失敗を確かめた
     - URL のコピーは、Chromium と WebKit（`localhost` と HTTP の LAN アドレス）、Firefox（HTTP の LAN アドレス）で確かめた。実際の Safari と iPhone では、まだ確かめていない
     - PDF は、ライトモードで描かれ、グループのアイコンも出る。49項目に回答したシートで、約 0.6MB
-- 単位4まで動かないもの（見込みどおり）
-  - e2e と `capture/`。型チェックのエラーも、この2つの8件だけが残っている
+  - e2e（`vue-frontend/e2e/`）は、API をモックで代替する。モックは `mocks.ts`、テスト用の回答は `testData.ts`（`buildAnswer`）
+    - 定義・アイコン・組み立ての API のモックは、`fixture.ts` が全テストに当てる。保存・PDF・共有リンクのモックは、使うテストで当てる
+    - モックしていない `/api` は、通信エラーになる
+    - ファイルの保存は、`download` イベントではなく、ファイルの URL への要求で確かめる（WebKit は、モックした応答をダウンロードとして扱わない）
+    - Chromium・Firefox・WebKit で、すべて通ることを確認済み（41件。クリップボードの中身を読む1件は Chromium だけ）。GitHub Actions では、まだ動かしていない
+  - 型チェックのエラーは0件
+- まだ動かないもの
+  - `capture/`（README 用の動画の撮影）。型と `data-slot` は合わせたが、操作の手順が古い
 - 決定済み（`DECISIONS.md`）
   - 定義の API の形（パス・`selectable` のフラグ・`limits`・値が無い項目は `null`）。表示設定は既定値を当てて返す
   - シートの API と DB の形（組み立て・URL 共有・PDF 生成・CSV・読み出しのパス、冪等キー、応答の形、エラーの `type`、期限、公開の URL、本文の上限、テーブルと列の名前）
@@ -85,9 +91,7 @@
   1. 土台（済み）：定義の読み込み、タブの名前と読み込み中の表示、失敗の画面、ファイルの改名
   2. 回答（済み）：見直しで無くしたもののバックエンドの削除、アイコン、ストアの形、TOP、回答ページ、入力の検証、ルーターのガード
   3. 結果と共有（済み）：組み立ての API での表示、保存と名前の固定、URL 共有・CSV・PDF の新しい API、共有ビュー、クエリ方式の削除、名前の先頭の文字の確認の削除、409 の戻し方、最初からやり直すボタン
-  4. e2e：モックとロケーター
-- ファイルの中の名前は、そのファイルを書き換える単位で変える
-- 固定の文言は、各単位で、その単位で書き換える画面の分を `texts.ts` に移す。文面の変更も、そのファイルを書き換える単位で行う
+  4. e2e（済み）：モックとロケーター
 
 ## 完成形のイメージ（段階4を終えた時点）
 
@@ -103,42 +107,17 @@
 
 ## 次の作業の候補
 
-- フロントの単位4（e2e）
-
-## 単位4（e2e）で行うこと
-
-- モック（`e2e/mocks.ts`）に `GET /api/survey` を足す（`testDefinition` を使う）。シートの API のモックを、新しいパスと応答の形に合わせる
-  - 組み立て・URL 共有・CSV・PDF のモックを足す。`regenerate` のモックは消す
-- 無くなった型と関数を使う箇所を直す：`e2e/testData.ts`・`e2e/share.spec.ts`・`e2e/pages/ResultPage.ts`・`e2e/pages/SurveyPage.ts`・`capture/helpers.ts`（`CategorySelection`・`StarLevel`・`SurveyState`・`encodeSurveyState`）
-- 結果ページの新しい動きのテスト
-  - 「トップへ戻る」のメニューと、やり直しの確認
-  - URL のダイアログとコピー（`share.spec.ts` の「URLコピー時」のテストを書き換える）
-  - PDF の自動ダウンロードと、失敗の後の再試行（`share.spec.ts` の「PDF生成」のテストを書き換える）
-  - 印刷時に、枠の背景と影が消えること
-- ロケーター（`data-slot`）の改名（「実装のときに変える名前」）。TOP のカードは、まだ `category-*` のまま
-- 単位3で消した機能のテスト：名前の先頭の文字の確認（`basicFlow.spec.ts`・`pages/ResultPage.ts`）、クエリ方式の共有（`share.spec.ts` と `pages/ResultPage.ts` の `data=` の扱い）
-- 「お名前」→「名前」で直すテスト：`share.spec.ts`、`pages/ResultPage.ts`
-- Lambda を指すコメントと名前を、Gotenberg に合わせて直す：`capture/00-warmup.spec.ts` のコメント、`e2e/share.spec.ts` の describe の名前
-- `playwright.config.ts` の `VITE_API_BASE_URL` を消す
+- 作業ブランチの `main` への取り込み
+- 段階5（配布用の整備）
 
 ## 段階5以降で行うこと
 
 - `TheFooter.vue` の GitHub のリンク先（旧リポジトリ `FullStack-CreateSkillSheet`）を差し替える（段階5）
 - `config.json` から環境変数へ渡す仕組み（段階5で決めてもよい）
 
-## 実装のときに変える名前
+## 変えない名前
 
-名前の付け方は `CLAUDE.md` の「名前」に従う。処理ごと無くなるものは含めない。
-
-バックエンドとフロントは変更済み。残りは e2e のロケーターだけ。
-
-e2e のロケーター（`data-slot`）。
-
-- `category-cards`・`category-card`・`category-card-title`・`category-card-description` → `group-cards`・`group-card`・`group-card-title`・`group-card-description`
-- `skill-card`・`skill-info` → `item-card`・`item-info`
-- `state-panel`・`state-panel-title` → `error-panel`・`error-panel-title`
-
-変えないもの。
+改名はすべて済んだ。次の名前は変えない。
 
 - `SurveyPage.vue`、`NotFound.vue`、`AnswerItem.vue`、`PdfButton.vue`・`CsvButton.vue`・`ShareUrlButton.vue`、`shareUtils.ts`
 - `BaseButton.vue` の `inactive`、`useValidation` の `collectIncomplete`
@@ -155,6 +134,7 @@ e2e のロケーター（`data-slot`）。
 - `README.md` を、利用者向けの導入手順書に書き換える（時期は未定）
   - スキーマの解説もここに書く（`additionalProperties` で書き間違いを検出していること、グループの合計10件・項目の総数500件の上限など）
   - 今の `README.md` には、移行前のアプリの構成（AWS Lambda での PDF 生成など）の図と説明が残っている
+- `capture/` の操作の手順（名前の欄・評価・PDF のボタンの文言と流れ）と、撮影先の URL（`playwright.capture.config.ts`。今は旧アプリの本番）を、`README.md` の書き直しのときに直す
 
 ## 未決事項
 
