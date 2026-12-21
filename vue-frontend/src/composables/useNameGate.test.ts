@@ -41,55 +41,55 @@ describe('useNameGate', () => {
     document.body.innerHTML = ''
   })
 
-  // ─── isGuest ────────────────────────────────────────────────
+  // ─── hasName ────────────────────────────────────────────────
 
-  describe('isGuest', () => {
-    it('userName が空の場合 true になる', () => {
-      const { isGuest } = useNameGate()
-      expect(isGuest.value).toBe(true)
+  describe('hasName', () => {
+    it('userName が空の場合 false になる', () => {
+      const { hasName } = useNameGate()
+      expect(hasName.value).toBe(false)
     })
 
-    it('userName が空白のみの場合も true になる（trim後で判定）', () => {
+    it('userName が空白のみの場合も false になる（trim後で判定）', () => {
       const store = useAnswerStore()
       store.setUserName('   ')
-      const { isGuest } = useNameGate()
-      expect(isGuest.value).toBe(true)
+      const { hasName } = useNameGate()
+      expect(hasName.value).toBe(false)
     })
 
-    it('userName が設定されている場合 false になる', () => {
+    it('userName が設定されている場合 true になる', () => {
       const store = useAnswerStore()
       store.setUserName('山田太郎')
-      const { isGuest } = useNameGate()
-      expect(isGuest.value).toBe(false)
+      const { hasName } = useNameGate()
+      expect(hasName.value).toBe(true)
     })
   })
 
-  // ─── goToNameInput ──────────────────────────────────────────
+  // ─── focusInput ──────────────────────────────────────────
 
-  describe('goToNameInput', () => {
+  describe('focusInput', () => {
     it('name-input へ preventScroll 付きでフォーカスする', () => {
       const input = mountNameInput()
       const focusSpy = vi.spyOn(input, 'focus')
-      const { goToNameInput } = useNameGate()
+      const { focusInput } = useNameGate()
 
-      goToNameInput()
+      focusInput()
 
       expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
     })
 
     it('ページ最上部へスクロールする', () => {
       mountNameInput()
-      const { goToNameInput } = useNameGate()
+      const { focusInput } = useNameGate()
 
-      goToNameInput()
+      focusInput()
 
       expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
     })
 
     it('name-input が存在しなくても例外にならず、スクロールは行われる', () => {
-      const { goToNameInput } = useNameGate()
+      const { focusInput } = useNameGate()
 
-      expect(() => goToNameInput()).not.toThrow()
+      expect(() => focusInput()).not.toThrow()
       expect(scrollToSpy).toHaveBeenCalledOnce()
     })
   })
@@ -99,58 +99,29 @@ describe('useNameGate', () => {
   describe('スクロール挙動', () => {
     it('モーション低減が有効な場合は behavior が auto になる', () => {
       stubMatchMedia(true)
-      const { goToNameInput } = useNameGate()
+      const { focusInput } = useNameGate()
 
-      goToNameInput()
+      focusInput()
 
       expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'auto' })
     })
 
     it('モーション低減が無効な場合は behavior が smooth になる', () => {
       stubMatchMedia(false)
-      const { goToNameInput } = useNameGate()
+      const { focusInput } = useNameGate()
 
-      goToNameInput()
+      focusInput()
 
       expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
     })
 
     it('matchMedia が未実装の環境でも behavior は smooth になる', () => {
       vi.stubGlobal('matchMedia', undefined)
-      const { goToNameInput } = useNameGate()
+      const { focusInput } = useNameGate()
 
-      goToNameInput()
+      focusInput()
 
       expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
-    })
-  })
-
-  // ─── guard ──────────────────────────────────────────────────
-
-  describe('guard', () => {
-    it('ゲスト時は action を実行せず、名前入力欄へ誘導する', () => {
-      const input = mountNameInput()
-      const focusSpy = vi.spyOn(input, 'focus')
-      const { guard } = useNameGate()
-      const action = vi.fn()
-
-      guard(action)
-
-      expect(action).not.toHaveBeenCalled()
-      expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true })
-      expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
-    })
-
-    it('非ゲスト時は action を実行し、スクロールは起きない', () => {
-      const store = useAnswerStore()
-      store.setUserName('山田太郎')
-      const { guard } = useNameGate()
-      const action = vi.fn()
-
-      guard(action)
-
-      expect(action).toHaveBeenCalledOnce()
-      expect(scrollToSpy).not.toHaveBeenCalled()
     })
   })
 })

@@ -5,10 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ROUTES } from '@/router/routes'
 import { useAnswerStore } from '@/stores/useAnswerStore'
 import { testDefinition } from '@/testing/definition'
 import type { Definition } from '@/types'
-import { ROUTES } from '@/utils/constants'
 import { getDefinition } from '@/utils/definition'
 import { clearReset, wasReset } from '@/utils/versionCheck'
 

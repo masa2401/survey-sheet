@@ -4,7 +4,7 @@ import ErrorPanel from '@/components/ErrorPanel.vue'
 import { useNavigation } from '@/composables/useNavigation'
 import { useTexts } from '@/composables/useTexts'
 
-const { goToTop } = useNavigation()
+const { visitTop } = useNavigation()
 const t = useTexts()
 </script>
 
@@ -32,7 +32,7 @@ const t = useTexts()
         icon="fa-regular fa-house"
         :label="t.common.backToTop"
         animation-type="bounce"
-        @click="goToTop"
+        @click="visitTop"
       />
     </template>
   </ErrorPanel>

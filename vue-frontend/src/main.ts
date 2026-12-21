@@ -12,6 +12,7 @@ import {
   faCircleExclamation,
   faCircleInfo,
   faFileCsv,
+  faFilePdf,
   faLightbulb,
   faMagnifyingGlass,
   faMoon,
@@ -19,9 +20,11 @@ import {
   faPenToSquare,
   faPrint,
   faRotateRight,
+  faShareNodes,
   faSpinner,
   faSun,
   faTriangleExclamation,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { createPinia } from 'pinia'
@@ -46,6 +49,9 @@ library.add(
   faCheck,
   faCopy,
   faFileCsv,
+  faFilePdf,
+  faShareNodes,
+  faXmark,
   faSpinner,
   faRotateRight,
   faCircleInfo,

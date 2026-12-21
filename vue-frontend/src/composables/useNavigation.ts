@@ -1,13 +1,13 @@
 import { useRouter } from 'vue-router'
 
-import { ROUTES } from '@/utils/constants'
+import { ROUTES } from '@/router/routes'
 
 export function useNavigation() {
   const router = useRouter()
 
-  const goToTop = () => router.push(ROUTES.TOP)
-  const goToSurvey = () => router.push(ROUTES.SURVEY)
-  const goToResult = () => router.push(ROUTES.RESULT)
+  const visitTop = () => router.push(ROUTES.TOP)
+  const visitSurvey = () => router.push(ROUTES.SURVEY)
+  const visitResult = () => router.push(ROUTES.RESULT)
 
-  return { goToTop, goToSurvey, goToResult }
+  return { visitTop, visitSurvey, visitResult }
 }

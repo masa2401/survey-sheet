@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ROUTES } from '@/utils/constants'
+import { ROUTES } from '@/router/routes'
 
 import { useNavigation } from './useNavigation'
 
@@ -14,21 +14,21 @@ describe('useNavigation', () => {
     push.mockClear()
   })
 
-  it('goToTop: ROUTES.TOP へ遷移する', () => {
-    const { goToTop } = useNavigation()
-    goToTop()
+  it('visitTop: ROUTES.TOP へ遷移する', () => {
+    const { visitTop } = useNavigation()
+    visitTop()
     expect(push).toHaveBeenCalledWith(ROUTES.TOP)
   })
 
-  it('goToSurvey: ROUTES.SURVEY へ遷移する', () => {
-    const { goToSurvey } = useNavigation()
-    goToSurvey()
+  it('visitSurvey: ROUTES.SURVEY へ遷移する', () => {
+    const { visitSurvey } = useNavigation()
+    visitSurvey()
     expect(push).toHaveBeenCalledWith(ROUTES.SURVEY)
   })
 
-  it('goToResult: ROUTES.RESULT へ遷移する', () => {
-    const { goToResult } = useNavigation()
-    goToResult()
+  it('visitResult: ROUTES.RESULT へ遷移する', () => {
+    const { visitResult } = useNavigation()
+    visitResult()
     expect(push).toHaveBeenCalledWith(ROUTES.RESULT)
   })
 })

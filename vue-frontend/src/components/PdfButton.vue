@@ -2,30 +2,35 @@
 import { computed } from 'vue'
 
 import { Progress } from '@/components/ui/progress'
-import type { PdfGenerationState } from '@/composables/usePdfStatus'
+import type { PdfState } from '@/composables/usePdfStatus'
+import { useTexts } from '@/composables/useTexts'
 
 import ShareMenuItem from './ShareMenuItem.vue'
 
 interface Props {
-  state: PdfGenerationState
+  state: PdfState
   progress: number
 }
 
 const { state, progress } = defineProps<Props>()
 
-const emit = defineEmits<{ download: []; retry: [] }>()
+const emit = defineEmits<{ click: [] }>()
+
+const t = useTexts()
 
 const icon = computed<string>(() => {
+  if (state === 'idle') return 'fa-solid fa-file-pdf'
   if (state === 'ready') return 'fa-solid fa-check'
   if (state === 'error') return 'fa-solid fa-triangle-exclamation'
   return 'fa-solid fa-spinner'
 })
 
 const text = computed<string>(() => {
-  if (state === 'ready') return 'PDFをダウンロード'
-  if (state === 'error') return 'PDF生成に失敗（再試行）'
-  if (state === 'slow') return 'PDF処理に時間がかかっています...'
-  return 'PDFを準備中...'
+  if (state === 'idle') return t.pdfButton.save
+  if (state === 'ready') return t.common.downloaded
+  if (state === 'error') return t.pdfButton.failed
+  if (state === 'slow') return t.pdfButton.slow
+  return t.pdfButton.generating
 })
 
 const feedback = computed<'success' | 'error' | undefined>(() => {
@@ -34,19 +39,7 @@ const feedback = computed<'success' | 'error' | undefined>(() => {
   return undefined
 })
 
-const isBusy = computed<boolean>(
-  () => state === 'waiting' || state === 'generating' || state === 'slow',
-)
-
-const handleClick = (): void => {
-  if (state === 'ready') {
-    emit('download')
-    return
-  }
-  if (state === 'error') {
-    emit('retry')
-  }
-}
+const isBusy = computed<boolean>(() => state === 'generating' || state === 'slow')
 </script>
 
 <template>
@@ -57,13 +50,13 @@ const handleClick = (): void => {
     :spin="isBusy"
     :disabled="isBusy"
     :close-on-select="false"
-    @click="handleClick"
+    @click="emit('click')"
   >
     <Progress
       v-if="isBusy"
       :model-value="progress"
       class="h-1.5"
-      aria-label="PDFの生成状況"
+      :aria-label="t.pdfButton.progress"
     />
   </ShareMenuItem>
 </template>

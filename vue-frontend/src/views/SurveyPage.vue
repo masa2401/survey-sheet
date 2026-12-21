@@ -17,7 +17,7 @@ import { getScrollBehavior } from '@/utils/motion'
 
 const store = useAnswerStore()
 const t = useTexts()
-const { goToResult } = useNavigation()
+const { visitResult } = useNavigation()
 
 // 読み込みに失敗したときは App.vue が失敗の画面を出すので、この画面では定義がある
 const definition = getDefinition()!
@@ -55,7 +55,7 @@ const handleSubmit = async (): Promise<void> => {
     await focusAndScrollTo('error-message')
     return
   }
-  goToResult()
+  visitResult()
 }
 </script>
 

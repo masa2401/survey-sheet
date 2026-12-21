@@ -45,6 +45,22 @@ describe('versionCheck', () => {
     expect(wasReset()).toBe(true)
   })
 
+  it('使っている途中でバージョンが変わったら、ページを読み込み直し、次の確認で初期値に戻す', async () => {
+    const reload = vi.fn()
+    vi.stubGlobal('location', { ...window.location, reload })
+    const { store, checkVersion, wasReset, restartWithNewVersion } =
+      await importFresh(testDefinition)
+    store.setUserName('山田')
+
+    restartWithNewVersion()
+    vi.unstubAllGlobals()
+
+    expect(reload).toHaveBeenCalledOnce()
+    checkVersion()
+    expect(store.userName).toBe('')
+    expect(wasReset()).toBe(true)
+  })
+
   it('印は clearReset で下ろせる', async () => {
     const { store, checkVersion, wasReset, clearReset } = await importFresh(testDefinition)
     store.version = 'old-version'

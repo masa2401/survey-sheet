@@ -35,45 +35,6 @@ describe('useNameCommit', () => {
     expect(onCommit).not.toHaveBeenCalled()
   })
 
-  it('先頭が数式記号の名前はrequestCommitしても確定しない（inputtingのまま留まる）', () => {
-    const onCommit = vi.fn()
-    const { phase, draft, requestCommit } = useNameCommit('', { onCommit })
-    draft.value = '=SUM(1)'
-    requestCommit()
-    expect(phase.value).toBe('inputting')
-    vi.runAllTimers()
-    expect(onCommit).not.toHaveBeenCalled()
-  })
-
-  it('先頭の記号を取り除けば確定できる', () => {
-    const onCommit = vi.fn()
-    const { phase, draft, requestCommit } = useNameCommit('', {
-      onCommit,
-      confirmDelayMs: 1000,
-    })
-    draft.value = '@山田太郎'
-    requestCommit()
-    expect(phase.value).toBe('inputting')
-
-    draft.value = '山田太郎'
-    requestCommit()
-    vi.advanceTimersByTime(1000)
-
-    expect(phase.value).toBe('editable')
-    expect(onCommit).toHaveBeenCalledExactlyOnceWith('山田太郎')
-  })
-
-  it('errorMessageはtrim後の値で判定する（先頭の空白では回避できない）', () => {
-    const { draft, errorMessage } = useNameCommit('', { onCommit: vi.fn() })
-    expect(errorMessage.value).toBe('')
-
-    draft.value = '  =山田太郎'
-    expect(errorMessage.value).not.toBe('')
-
-    draft.value = '山田太郎'
-    expect(errorMessage.value).toBe('')
-  })
-
   it('非空でrequestCommit → confirming → 自動タイムアウトでeditableになりonCommitが呼ばれる', () => {
     const onCommit = vi.fn()
     const { phase, draft, requestCommit } = useNameCommit('', {
@@ -192,5 +153,91 @@ describe('useNameCommit', () => {
 
     startEdit()
     expect(phase.value).toBe('inputting')
+  })
+
+  it('先頭が記号の名前も確定できる', () => {
+    const onCommit = vi.fn()
+    const { draft, requestCommit } = useNameCommit('', { onCommit })
+    draft.value = '=山田'
+
+    requestCommit()
+    vi.runAllTimers()
+
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('=山田')
+  })
+
+  // ─── 保存に合わせた確定と固定 ──────────────────────────────────
+
+  /** 一度確定し、「名前を編集する」で入力に戻した状態 */
+  const startReediting = (onCommit = vi.fn()) => {
+    const name = useNameCommit('', { onCommit })
+    name.draft.value = '田中太郎'
+    name.requestCommit()
+    vi.advanceTimersByTime(2000)
+    name.startEdit()
+    return name
+  }
+
+  it('commitDraft は、確定待ちの名前を待たずに1回だけ確定する', () => {
+    const onCommit = vi.fn()
+    const { draft, requestCommit, commitDraft } = useNameCommit('', { onCommit })
+    draft.value = '田中太郎'
+    requestCommit()
+
+    commitDraft()
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith('田中太郎')
+
+    vi.runAllTimers()
+    expect(onCommit).toHaveBeenCalledOnce()
+  })
+
+  it('commitDraft は、編集に戻して入力中の名前も確定する', () => {
+    const onCommit = vi.fn()
+    const { draft, commitDraft } = startReediting(onCommit)
+    draft.value = '田中次郎'
+
+    commitDraft()
+
+    expect(onCommit).toHaveBeenLastCalledWith('田中次郎')
+  })
+
+  it('commitDraft は、空欄なら何も確定しない', () => {
+    const onCommit = vi.fn()
+    const { draft, phase, commitDraft } = startReediting(onCommit)
+    draft.value = ' '
+
+    commitDraft()
+
+    expect(onCommit).toHaveBeenCalledOnce()
+    expect(phase.value).toBe('inputting')
+  })
+
+  it('lock は、編集の猶予の途中でも固定する', () => {
+    const { draft, phase, requestCommit, startEdit, lock } = useNameCommit('', {
+      onCommit: vi.fn(),
+    })
+    draft.value = '田中太郎'
+    requestCommit()
+    vi.advanceTimersByTime(2000)
+    expect(phase.value).toBe('editable')
+
+    lock()
+    startEdit()
+
+    expect(phase.value).toBe('locked')
+  })
+
+  it('lock は、確定していない入力を最後に確定した名前に戻し、後から確定もしない', () => {
+    const onCommit = vi.fn()
+    const { draft, phase, requestCommit, lock } = startReediting(onCommit)
+    draft.value = '書きかけ'
+    requestCommit()
+
+    lock()
+    vi.runAllTimers()
+
+    expect(draft.value).toBe('田中太郎')
+    expect(phase.value).toBe('locked')
+    expect(onCommit).toHaveBeenCalledOnce()
   })
 })

@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ROUTES } from '@/router/routes'
 import { testDefinition } from '@/testing/definition'
-import { ROUTES } from '@/utils/constants'
 import { getDefinition } from '@/utils/definition'
 
 import TheHeader from './TheHeader.vue'

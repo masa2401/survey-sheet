@@ -5,11 +5,11 @@ import SurveyIcon from '@/components/SurveyIcon.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useNavigation } from '@/composables/useNavigation'
 import { useTexts } from '@/composables/useTexts'
-import { ROUTES } from '@/utils/constants'
+import { ROUTES } from '@/router/routes'
 import { getDefinition } from '@/utils/definition'
 
 const route = useRoute()
-const { goToTop } = useNavigation()
+const { visitTop } = useNavigation()
 const t = useTexts()
 const definition = getDefinition()
 const appName = definition?.display.appName
@@ -17,7 +17,7 @@ const appIcon = definition?.icons.app ?? null
 
 const handleTitleClick = () => {
   if (route.path !== ROUTES.TOP) {
-    goToTop()
+    visitTop()
   }
 }
 </script>

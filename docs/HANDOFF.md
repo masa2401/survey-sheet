@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-最終更新：2026-12-20
+最終更新：2026-12-21
 
 ## 現在地
 
@@ -28,34 +28,42 @@
     - Gotenberg の起動と、`--chromium-allow-list` の効き方（一覧の外は 403）は確認済み
     - Gotenberg の `--chromium-max-queue-size` は既定（上限なし）のまま。同時に頼む数は、バックエンドが6以下に抑える
     - Gotenberg のメモリの上限は、仮に 1G
-    - Gotenberg 9.12 では、CSS のマスクで描いたアイコンは PDF に出る。`printBackground=false` でも背景色が印刷される（単位3で扱う）
+    - Gotenberg 9.12 では、CSS のマスクで描いたアイコンは PDF に出る。`printBackground=false` でも背景色が印刷されるので、`ResultPage.vue` の枠に `print:bg-transparent` を付けて消している
   - 回数制限・信頼するプロキシ・`API_PUBLIC_URL`・CORS の設定は消した
 - バックエンドのテストは、`./mvnw test` で通ることを確認済み（155件）
 - バックエンドのパッケージは `com.surveysheet`
-- フロントの改修を、4つの単位に分けて進めている（「進め方」）。単位1（土台）と単位2（回答）が済んだ
+- フロントの改修を、4つの単位に分けて進めている（「進め方」）。単位1（土台）・単位2（回答）・単位3（結果と共有）が済んだ
   - 定義の読み込み：型は `types/definition.ts`、API を呼ぶのは `utils/api.ts` の `fetchDefinition`、置き場所は `utils/definition.ts`
   - `main.ts` は、読み込み → タブの名前 → pinia → バージョンの確認（`utils/versionCheck.ts` の `checkVersion`）→ ルーター → マウントの順
   - `index.html` の `<title>` と読み込み中の表示、失敗の画面（`components/LoadErrorPanel.vue`）、ヘッダーの `appName` とアイコンを作った
-  - 固定の文言は `data/texts.ts`（`createTexts(scale)`）と `composables/useTexts.ts`。移したのは、ヘッダー・テーマの切り替え・ページが無い画面・失敗の画面・TOP・回答ページ・`AnswerItem`・`ValidationAlert`・`ScaleGuide` の分
-  - 管理者が指定するアイコンは `components/SurveyIcon.vue`（URL を CSS のマスクで文字色の単色として出す）。ヘッダー・TOP・回答ページで使う
+  - 固定の文言は `data/texts.ts`（`createTexts(scale)`）と `composables/useTexts.ts`。画面の分はすべて移した
+  - 管理者が指定するアイコンは `components/SurveyIcon.vue`（URL を CSS のマスクで文字色の単色として出す）。ヘッダー・TOP・回答ページ・結果ページで使う
   - 固定のアイコンは Font Awesome にまとめ、`@lucide/vue` を外した。使うアイコンは `main.ts` の `library.add` に登録し、大きさは `text-*` で決める（`size-*` は効かない）
-    - `components.json` の `iconLibrary` は `lucide` のまま。shadcn-vue の部品を足したときは、中のアイコンを Font Awesome に替える
+    - `components.json` の `iconLibrary` は `lucide` のまま。shadcn-vue の部品を足したときは、中のアイコンを Font Awesome に替え、`cn` は `@/lib/utils` のものを使う
   - ストア（`stores/useAnswerStore.ts`、ID は `'answer'`）は、`userName`・`selectedGroupIds`・`checkedItems`・`version`・`idempotencyKey` を持つ。項目のキーは `itemKey()`（`グループの id:設問の番号:項目の番号`）
-  - ガード（`router/index.ts`）：`versionResetGuard`（バージョンを戻したら TOP へ。共有ビューは除く）、`visibleGroupsGuard`（回答ページに表示するグループが無ければ TOP へ）、`requiresAnswersGuard`
+  - ガード（`router/index.ts`）：`versionResetGuard`（バージョンを戻したら TOP へ。共有ビューは除く）、`visibleGroupsGuard`（回答ページに表示するグループが無ければ TOP へ）、`requiresAnswersGuard`（評価まで済んだ項目が無ければ、結果ページから TOP へ）。`ROUTES` は `router/routes.ts`
   - 開発の環境は、Vite のプロキシで `/api` を中継する（`API_PROXY_TARGET`）。開発の compose のフロントに `API_PROXY_TARGET=http://backend:8080` を書いた
-  - 単体テストの定義は `src/testing/definition.ts`（`testDefinition`）
-  - フロントの単体テストは、単位2までのファイルで通ることを確認済み（290件）
-  - 開発の compose と Playwright で、TOP・回答ページ・バージョンを戻したときの動き・プログラムからのフォーカスでのカードの枠を確かめた
-- 単位3まで動かないもの（見込みどおり）
-  - 結果ページと共有まわり（`ResultPage.vue`・`ShareMenu.vue`・`ShareUrlButton.vue`・`CsvButton.vue`・`useMergedSurvey.ts`・`csvUtils.ts`）は、型チェックと単体テストが通らない
-  - `App.test.ts` と `router/index.test.ts` の、結果ページを読み込むテスト
-  - 開発の画面からは、まだ保存と PDF がつながらない（旧い API を使っている）
-  - e2e は、単位4でモックに `GET /api/survey` を足すまで動かない
+  - 結果ページ（`ResultPage.vue`）：自分の結果は `previewSheet`、共有ビューは `fetchSheet` の応答を表示する。型は `types/sheet.ts`、API に送る形は `utils/sheetRequest.ts` の `toRequestGroups` で作る
+    - アイコンの画像を読み終えてから（`utils/images.ts`）、`data-pdf-ready` を付ける
+  - 保存（`composables/useSheetSave.ts`）：冪等キーつきで送り、422 の送り直しと 409 の読み込み直しも受け持つ。CSV・URL 共有・PDF のボタンは、この処理を通す
+    - `ShareMenu.vue` が保存の前後に `save`・`saved` を送り、`ResultPage.vue` が `EditableNameHeading.vue` の `commitDraft`（入力中の名前の確定）と `lock`（固定）を呼ぶ
+    - 409 は、`utils/versionCheck.ts` の `restartWithNewVersion` でページを読み込み直し、起動時のバージョンの確認で TOP へ戻す
+  - CSV と PDF は、バックエンドが返す URL を、結果ページのまま開いてダウンロードする（`utils/download.ts`）
+  - PDF の状態は `composables/usePdfStatus.ts`。頼む操作は `request` の1つで、失敗の後も同じ操作でやり直す
+  - URL のダイアログは `ShareUrlDialog.vue`、コピーは `utils/shareUtils.ts` の `copyFromInput`（標準の方法が使えないときは、入力欄を選択してコピーする）
+  - 「トップへ戻る」のメニューと、やり直しの確認は `ReturnMenu.vue`
+  - 単体テストの定義は `src/testing/definition.ts`（`testDefinition`）、文言つきの回答は `src/testing/sheet.ts`（`testSheetGroups`）
+  - フロントの単体テストは、すべて通ることを確認済み（295件）
+  - 開発の compose と Playwright で、TOP から結果ページまでの流れ、CSV・URL 共有・PDF、名前の固定、共有ビュー、期限切れ、409 と 422、組み立ての失敗を確かめた
+    - URL のコピーは、Chromium と WebKit（`localhost` と HTTP の LAN アドレス）、Firefox（HTTP の LAN アドレス）で確かめた。実際の Safari と iPhone では、まだ確かめていない
+    - PDF は、ライトモードで描かれ、グループのアイコンも出る。49項目に回答したシートで、約 0.6MB
+- 単位4まで動かないもの（見込みどおり）
+  - e2e と `capture/`。型チェックのエラーも、この2つの8件だけが残っている
 - 決定済み（`DECISIONS.md`）
   - 定義の API の形（パス・`selectable` のフラグ・`limits`・値が無い項目は `null`）。表示設定は既定値を当てて返す
   - シートの API と DB の形（組み立て・URL 共有・PDF 生成・CSV・読み出しのパス、冪等キー、応答の形、エラーの `type`、期限、公開の URL、本文の上限、テーブルと列の名前）
-  - 自分の結果ページの流れ（組み立ての API で表示し、URL 共有・PDF・CSV を押したときに保存する）と、最初からやり直すボタン
-  - PDF の構成（描画役は Gotenberg だけ、描画役が開く URL、状態の持ち方、PDF がまだ無いときの 404、`sheet_pdfs`、同時に頼む数と待ち行列）。生成は PDF のボタンを押したときに始める
+  - 自分の結果ページの流れ（組み立ての API で表示し、URL 共有・PDF・CSV を押したときに保存する）、組み立てに失敗したときの表示、下のボタンとやり直しの確認、URL のダイアログ、PDF の自動ダウンロード
+  - PDF の構成（描画役は Gotenberg だけ、描画役が開く URL、状態の持ち方、PDF がまだ無いときの 404、`sheet_pdfs`、同時に頼む数と待ち行列）。生成は PDF のボタンを押したときに始める。背景は印刷しない
   - フロントの読み込みと状態（読み込みの場所、タブの名前、読み込み中の表示、失敗したときの表示、定義の API の応答の置き場所、型の名前、API の呼び方、回答の状態の形、タブの間で同期しないこと、バージョンの確認）
   - 画面の固定の文言（`texts.ts` の形、関数で文を作る書き方、尺度の名前を差し込む6つの文）
   - アイコン（`appIcon`・`groupIcons`。Font Awesome のクラス名の形で指定し、既定値は無し）
@@ -76,11 +84,10 @@
 - フロントの改修は、画面の流れで4つの単位に分ける
   1. 土台（済み）：定義の読み込み、タブの名前と読み込み中の表示、失敗の画面、ファイルの改名
   2. 回答（済み）：見直しで無くしたもののバックエンドの削除、アイコン、ストアの形、TOP、回答ページ、入力の検証、ルーターのガード
-  3. 結果と共有：組み立ての API での表示、保存と名前の固定、URL 共有・CSV・PDF の新しい API、共有ビュー、クエリ方式の削除、名前の先頭の文字の確認の削除、409 の戻し方、最初からやり直すボタン
+  3. 結果と共有（済み）：組み立ての API での表示、保存と名前の固定、URL 共有・CSV・PDF の新しい API、共有ビュー、クエリ方式の削除、名前の先頭の文字の確認の削除、409 の戻し方、最初からやり直すボタン
   4. e2e：モックとロケーター
 - ファイルの中の名前は、そのファイルを書き換える単位で変える
 - 固定の文言は、各単位で、その単位で書き換える画面の分を `texts.ts` に移す。文面の変更も、そのファイルを書き換える単位で行う
-- 単位3が終わるまで、結果ページとそのテストは動かなくてよい
 
 ## 完成形のイメージ（段階4を終えた時点）
 
@@ -89,59 +96,25 @@
 - フロントは `main.ts` で定義の API を読み、バージョンを確かめてから、ルーターを使い始めてマウントする（済み）
 - 回答の状態は、選んだグループと、チェックした項目と評価と、冪等キーだけを持つ（済み）
 - 回答ページは、設問のデータを並べ、各項目のチェックと評価をストアから読む。設問の部品（`QuestionSection.vue`）は、ストアを直接書き換える（済み）
-- 自分の結果ページは、組み立ての API の応答を表示する。名前を確定しても保存しない
-- URL 共有・PDF・CSV を押すと、冪等キーつきで保存してから、それぞれの操作を行う。保存した時点で名前を固定する
-- 共有ビューと PDF は、保存したシートをそのまま表示する
+- 自分の結果ページは、組み立ての API の応答を表示する。名前を確定しても保存しない（済み）
+- URL 共有・PDF・CSV を押すと、冪等キーつきで保存してから、それぞれの操作を行う。保存した時点で名前を固定する（済み）
+- 共有ビューと PDF は、保存したシートをそのまま表示する（済み）
 - CSV と PDF は、バックエンドが保存したシートから作る（済み）
 
 ## 次の作業の候補
 
-- フロントの単位3（結果と共有）。決めること（下の一覧）から
-
-## 単位3（結果と共有）で行うこと
-
-決めること。
-
-- PDF の背景の扱い。今の Gotenberg 9.12 では、`printBackground=false` でも背景色が印刷される（`DECISIONS.md`「PDF 生成」の「背景は印刷しない」と食い違う）。結果ページの PDF を見て、決まりを変えるか、`print.css` で背景を消すかを決める
-- PDF の描画役が待つ `data-pdf-ready` が、シートの読み込みの後に付くかを確かめる
-- PDF・CSV のダウンロードのしかた
-  - 今は `ShareMenu.vue` の `handlePdfDownload` で `window.open` している。ダウンロード用のエンドポイントが 410 を返すと、新しいタブにエラーの JSON が出る
-- バージョンが違う（409）を受けたときの戻し方。フロントがメモリに持つ定義は古いままなので、初期値に戻すだけでは次の操作も 409 になる。定義の読み直し方と、一文の出し方をあわせて決める（起動時のバージョンの確認と同じく、TOP へ移して一文を出す形が見込み）
-- 組み立てに失敗したときの、自分の結果ページの表示
-- 保存した時点で名前を固定する処理（確定後の編集の猶予の途中でも固定にする）
-- URL 共有の API が失敗したときのボタンの表示（`ShareUrlButton.vue`。今は代わりにクエリ方式の URL をコピーしている）
-
-行うこと。
-
-- フロントを、新しいシートの API に合わせる
-  - `api.ts` のパスと、リクエスト・応答の形。シートの側の型は `Sheet` を付けた名前にする
-  - `useMergedSurvey.ts` は無くなる。`sheetMapper.ts`（`toSheetDto`・`toSurveyState`）は新しい形から組み立てる。`ResultPage.vue`（`handleNameCommitted` の保存と、共有ビューの経路）、それぞれのテスト
-  - ストアに、保存の状態を作り直す（単位2でストアから外した）。共有メニュー：`ShareMenu.vue` の `openMenu`・`preparePdf`・`handlePdfRetry`、`usePdfStatus.ts` の `refreshDownloadUrl`・`requestRegeneration`（`request` と `retry` は PDF 生成の API を呼ぶ1つの操作にまとめる）
-  - Lambda を指すコメントを、Gotenberg に合わせて直す：`usePdfStatus.ts`・`shareUtils.ts`
-- 自分の結果ページに「最初からやり直す」ボタンを置く。押すと確認を挟み、ストアの `resetAll` で初期値に戻して TOP へ移る（確認の表示は shadcn-vue のダイアログを足す見込み）
-- 結果ページで、アイコンの画像を読み終えてから `data-pdf-ready` を付ける（Gotenberg は `data-pdf-ready` と書体の読み込みしか待たないため）。グループのアイコンは `SurveyIcon.vue` を使い、`LEVEL_LABELS`・`categoryIcons.ts` を使っていた箇所を書き換える
-- フロントの CSV を、バックエンドの CSV の API に切り替える
-  - `csvUtils.ts` とそのテストを削除し、`CsvButton.vue` を、CSV の API が返す URL を開く形に変える
-- 名前の先頭の文字の確認をやめる
-  - `useNameCommit.ts` の `errorMessage`・`INVALID_PREFIX_MESSAGE`、`EditableNameHeading.vue` の名前のエラーの表示、`constants.ts` の `FORMULA_PREFIX`
-- クエリ方式の共有を削除する
-  - 削除の対象：`shareUtils.ts` の圧縮・展開、`lz-string`、`ResultPage.vue` と `router/index.ts` の `data=`、関連するテスト
-  - あわせて `isBackendEnabled()` を無くす（PDF ボタンの表示（`ShareMenu.vue`）や `api.ts` でも使っている）。`VITE_API_BASE_URL`（`.env.development`）も、旧い API を呼ぶ部分が無くなったら消す
-- 固定の文言を移す：結果ページと共有まわり（`ResultPage.vue`・`ResultSkeleton.vue`・`EditableNameHeading.vue`・`ShareMenu.vue`・`ShareMenuItem.vue` を使う各ボタン・`usePdfStatus.ts`・`useNameGate.ts`・`useNameCommit.ts`）
-  - 名前の入力欄の上限とラベルの数は、定義の API の `limits.userNameMaxLength` を使う（今は `EditableNameHeading.vue` の定数 `NAME_MAX_LENGTH`）
-  - 文面の変更と、直すテスト
-    - 「お名前」→「名前」：`EditableNameHeading.vue`、`useNameGate.ts`。テスト：`EditableNameHeading.test.ts`
-    - 共有ビューのボタン（`ResultPage.vue`）。テスト：`App.test.ts`、`ResultPage.test.ts`
-    - リンク切れの文（`ResultPage.vue`）：テストの修正は不要
-  - 単位3の最後に、テンプレートに日本語が残っていないかを検索で確かめる（コメントと `console` のログは除く）
-- 結果ページのグループの並び順を、定義の API の順に揃える
-- 型の `StarLevel` を無くす（評価の値は `number`）。`types/merged.ts`・`types/state.ts` の古い型も、使う箇所が無くなったら消す
-- `App.test.ts` と `router/index.test.ts` の、結果ページを読み込むテストを通し直す
-- `vi.mock` の差し替えが次のテストに残っていないかを、`ShareUrlButton.test.ts`・`ShareMenu.test.ts` で確かめる
+- フロントの単位4（e2e）
 
 ## 単位4（e2e）で行うこと
 
-- モック（`e2e/mocks.ts`）に `GET /api/survey` を足す（`testDefinition` を使う）。共有ビューのモックの応答の形を、新しいシートの API に合わせる
+- モック（`e2e/mocks.ts`）に `GET /api/survey` を足す（`testDefinition` を使う）。シートの API のモックを、新しいパスと応答の形に合わせる
+  - 組み立て・URL 共有・CSV・PDF のモックを足す。`regenerate` のモックは消す
+- 無くなった型と関数を使う箇所を直す：`e2e/testData.ts`・`e2e/share.spec.ts`・`e2e/pages/ResultPage.ts`・`e2e/pages/SurveyPage.ts`・`capture/helpers.ts`（`CategorySelection`・`StarLevel`・`SurveyState`・`encodeSurveyState`）
+- 結果ページの新しい動きのテスト
+  - 「トップへ戻る」のメニューと、やり直しの確認
+  - URL のダイアログとコピー（`share.spec.ts` の「URLコピー時」のテストを書き換える）
+  - PDF の自動ダウンロードと、失敗の後の再試行（`share.spec.ts` の「PDF生成」のテストを書き換える）
+  - 印刷時に、枠の背景と影が消えること
 - ロケーター（`data-slot`）の改名（「実装のときに変える名前」）。TOP のカードは、まだ `category-*` のまま
 - 単位3で消した機能のテスト：名前の先頭の文字の確認（`basicFlow.spec.ts`・`pages/ResultPage.ts`）、クエリ方式の共有（`share.spec.ts` と `pages/ResultPage.ts` の `data=` の扱い）
 - 「お名前」→「名前」で直すテスト：`share.spec.ts`、`pages/ResultPage.ts`
@@ -157,18 +130,7 @@
 
 名前の付け方は `CLAUDE.md` の「名前」に従う。処理ごと無くなるものは含めない。
 
-バックエンドは変更済み。フロントのファイルの改名と、単位2で書き換えたファイル（ストア・`useValidation`・`AnswerItem.vue`・`QuestionSection.vue`・`TopPage.vue`・`ValidationError` の型）の名前も済んだ。
-
-フロントのファイルで残っているもの。
-
-- `utils/constants.ts` は無くす。`ROUTES` は `router/routes.ts` へ移し、`FORMULA_PREFIX` は削除する
-
-フロントのファイルの中の名前。
-
-- `useNameGate`：`isGuest` → `hasName`（真偽を反転。`ShareMenu.vue` は `v-if` と `v-else` の順を入れ替える）、`goToNameInput` → `focusInput`、`UseGuestGateReturn` は無くす（戻り値から型を導かせる）
-- `useNavigation`：`goToTop`・`goToSurvey`・`goToResult` → `visitTop`・`visitSurvey`・`visitResult`
-- 型：`PdfGenerationState` → `PdfState`（値の `'waiting'` → `'idle'`。ほかの値は今のまま）
-- `v-for="category in …"` → `v-for="group in …"`（結果ページ）
+バックエンドとフロントは変更済み。残りは e2e のロケーターだけ。
 
 e2e のロケーター（`data-slot`）。
 
@@ -179,14 +141,13 @@ e2e のロケーター（`data-slot`）。
 変えないもの。
 
 - `SurveyPage.vue`、`NotFound.vue`、`AnswerItem.vue`、`PdfButton.vue`・`CsvButton.vue`・`ShareUrlButton.vue`、`shareUtils.ts`
-- `useNameGate` の `guard`、`BaseButton.vue` の `inactive`、`useValidation` の `collectIncomplete`
+- `BaseButton.vue` の `inactive`、`useValidation` の `collectIncomplete`
 
 ## 実装のときに確かめること
 
 - フロントの60秒の打ち切りは、`/status` が failed を返すようになっても、受け皿として残す
-- PDF のサイズ（DB の容量に対して）
+- PDF のサイズ（49項目で約 0.6MB）が、DB の容量に対して問題ないか
 - Gotenberg のメモリの使い方を測り、`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE` の既定値（仮に 2 と 10）と、compose のメモリの上限（仮に 1G）を決める
-- Gotenberg のライトモードの指定は、ページの読み込みの後に行われる。`index.html` のテーマのスクリプトと `useColorMode`（初期値 `auto`）で、ライトで描かれるかを確かめる
 - Gotenberg が通信の終わりを待つか（`skipNetworkIdleEvent` の既定）
 
 ## 未着手の整理

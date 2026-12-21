@@ -1,53 +1,54 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { useTimeoutFn } from '@vueuse/core'
-
+import { useFailureFeedback } from '@/composables/useFailureFeedback'
+import type { SaveSheet } from '@/composables/useSheetSave'
 import { useSuccessFeedback } from '@/composables/useSuccessFeedback'
-import { useAnswerStore } from '@/stores/useAnswerStore'
-import { downloadCsv } from '@/utils/csvUtils'
+import { useTexts } from '@/composables/useTexts'
+import { requestCsv } from '@/utils/api'
+import { startDownload } from '@/utils/download'
 
 import ShareMenuItem from './ShareMenuItem.vue'
 
-const store = useAnswerStore()
-
-const emit = defineEmits<{ done: [] }>()
-const { success: downloadSuccess, trigger } = useSuccessFeedback(() => emit('done'))
-
-// 失敗表示は成功表示と同じ時間だけ出して元に戻す。メニューは閉じず、その場で再操作できるようにする
-const FAILURE_DISPLAY_MS = 2000
-const downloadFailed = ref(false)
-const { start: startFailureReset } = useTimeoutFn(
-  () => {
-    downloadFailed.value = false
-  },
-  FAILURE_DISPLAY_MS,
-  { immediate: false },
-)
-
-const handleDownloadCsv = () => {
-  if (downloadCsv(store.userName, store.selections)) {
-    downloadFailed.value = false
-    trigger()
-    return
-  }
-  downloadFailed.value = true
-  startFailureReset()
+interface Props {
+  save: SaveSheet
 }
 
-const icon = computed(() => {
-  if (downloadSuccess.value) return 'fa-solid fa-check'
-  if (downloadFailed.value) return 'fa-solid fa-triangle-exclamation'
+const { save } = defineProps<Props>()
+const emit = defineEmits<{ done: [] }>()
+
+const t = useTexts()
+const isSaving = ref<boolean>(false)
+const { success, trigger: showSuccess } = useSuccessFeedback(() => emit('done'))
+const { failure, trigger: showFailure } = useFailureFeedback()
+
+const handleClick = async (): Promise<void> => {
+  isSaving.value = true
+  const sheet = await save(requestCsv)
+  isSaving.value = false
+  if (!sheet) {
+    showFailure()
+    return
+  }
+  startDownload(sheet.downloadUrl)
+  showSuccess()
+}
+
+const icon = computed<string>(() => {
+  if (isSaving.value) return 'fa-solid fa-spinner'
+  if (success.value) return 'fa-solid fa-check'
+  if (failure.value) return 'fa-solid fa-triangle-exclamation'
   return 'fa-solid fa-file-csv'
 })
-const text = computed(() => {
-  if (downloadSuccess.value) return 'ダウンロード完了'
-  if (downloadFailed.value) return '保存に失敗しました'
-  return 'CSVとして保存'
+const text = computed<string>(() => {
+  if (isSaving.value) return t.common.saving
+  if (success.value) return t.common.downloaded
+  if (failure.value) return t.common.saveFailed
+  return t.shareMenu.csv
 })
 const feedback = computed<'success' | 'error' | undefined>(() => {
-  if (downloadSuccess.value) return 'success'
-  if (downloadFailed.value) return 'error'
+  if (success.value) return 'success'
+  if (failure.value) return 'error'
   return undefined
 })
 </script>
@@ -57,7 +58,9 @@ const feedback = computed<'success' | 'error' | undefined>(() => {
     :icon="icon"
     :text="text"
     :feedback="feedback"
+    :spin="isSaving"
+    :disabled="isSaving"
     :close-on-select="false"
-    @click="handleDownloadCsv"
+    @click="handleClick"
   />
 </template>

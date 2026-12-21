@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useTexts } from '@/composables/useTexts'
+
+const t = useTexts()
 </script>
 
 <template>
   <div
     data-slot="result-skeleton"
     role="status"
-    aria-label="データを読み込んでいます"
+    :aria-label="t.result.loading"
     aria-live="polite"
   >
-    <span class="sr-only">データを読み込んでいます</span>
+    <span class="sr-only">{{ t.result.loading }}</span>
 
     <Card
       class="gap-4"

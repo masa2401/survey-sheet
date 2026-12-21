@@ -1,34 +1,46 @@
-import type { Definition, SurveyState } from '@/types'
+import type { Definition, PreviewSheetRequest, SaveSheetRequest, SheetGroup } from '@/types'
 
-import { type SheetDto, toSheetDto, toSurveyState } from './sheetMapper'
+/** バックエンドがエラーに付ける種類（ProblemDetail の type）のうち、画面の動きを変えるもの */
+const PROBLEM = {
+  VERSION_MISMATCH: '/problems/version-mismatch',
+  IDEMPOTENCY_KEY_CONFLICT: '/problems/idempotency-key-conflict',
+  SHEET_EXPIRED: '/problems/sheet-expired',
+  SHEET_NOT_FOUND: '/problems/sheet-not-found',
+}
 
-const getApiBase = (): string => import.meta.env.VITE_API_BASE_URL
+type Problem = { type?: string; expiryDays?: number }
 
-export type FetchSheetResult =
-  | { status: 'success'; data: SurveyState }
-  | { status: 'expired'; expiryDays: number }
-  | { status: 'notfound' }
+const readProblem = async (res: Response): Promise<Problem> => {
+  try {
+    return (await res.json()) as Problem
+  } catch {
+    // バックエンドの手前のプロキシなどが、JSON でないエラーを返すことがある
+    return {}
+  }
+}
+
+export type PostSheetResult<T> =
+  | { status: 'success'; data: T }
+  | { status: 'versionMismatch' }
+  | { status: 'keyConflict' }
   | { status: 'error' }
 
-/** バックエンドが返すPDFの生成状況 */
-type PdfStatusBody = { status: 'generating' } | { status: 'ready'; downloadUrl: string }
-
-/**
- * `retryable` は、同じリクエストをやり直す価値があるかを表す。
- * 5xx と通信エラーは一時的な不調（Railwayの起床中など）とみなして true、
- * 4xx は内容を直さない限り結果が変わらないため false にする。
- * 429 は待てば通る4xxだが、PDF系のエンドポイントはレート制限の対象外のため区別しない。
- */
-export type PdfStatusResult = PdfStatusBody | { status: 'failed'; retryable: boolean }
-
-export type RegenerateResult = { status: 'accepted' } | { status: 'failed'; retryable: boolean }
-
-const failedResult = (httpStatus: number): { status: 'failed'; retryable: boolean } => ({
-  status: 'failed',
-  retryable: httpStatus >= 500,
-})
-
-export const isBackendEnabled = (): boolean => !!getApiBase()
+const postSheet = async <T>(path: string, body: unknown): Promise<PostSheetResult<T>> => {
+  try {
+    const res = await fetch(`/api/sheets/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (res.ok) return { status: 'success', data: (await res.json()) as T }
+    const { type } = await readProblem(res)
+    if (type === PROBLEM.VERSION_MISMATCH) return { status: 'versionMismatch' }
+    if (type === PROBLEM.IDEMPOTENCY_KEY_CONFLICT) return { status: 'keyConflict' }
+    return { status: 'error' }
+  } catch {
+    return { status: 'error' }
+  }
+}
 
 export const fetchDefinition = async (): Promise<Definition | null> => {
   try {
@@ -40,54 +52,54 @@ export const fetchDefinition = async (): Promise<Definition | null> => {
   }
 }
 
-export const saveSheet = async (state: SurveyState): Promise<string | null> => {
-  if (!isBackendEnabled()) return null
+// ─── シート ──────────────────────────────────────────────
 
-  const res = await fetch(`${getApiBase()}/api/sheets`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(toSheetDto(state)),
-  })
-  if (!res.ok) throw new Error('保存に失敗しました')
-  const { id } = await res.json()
-  return id
-}
+export const previewSheet = (request: PreviewSheetRequest) =>
+  postSheet<{ groups: SheetGroup[] }>('preview', request)
+
+export const shareSheet = (request: SaveSheetRequest) =>
+  postSheet<{ id: string; shareUrl: string }>('share', request)
+
+export const requestCsv = (request: SaveSheetRequest) =>
+  postSheet<{ id: string; downloadUrl: string }>('csv', request)
+
+export const requestPdf = (request: SaveSheetRequest) =>
+  postSheet<{ id: string; downloadUrl: string }>('pdf', request)
+
+export type FetchSheetResult =
+  | { status: 'success'; userName: string; groups: SheetGroup[] }
+  | { status: 'expired'; expiryDays: number }
+  | { status: 'notFound' }
+  | { status: 'error' }
 
 export const fetchSheet = async (id: string): Promise<FetchSheetResult> => {
-  if (!isBackendEnabled()) return { status: 'error' }
   try {
-    const res = await fetch(`${getApiBase()}/api/sheets/${id}`)
-    if (res.status === 410) {
-      const body = await res.json()
-      return { status: 'expired', expiryDays: body.expiryDays }
+    const res = await fetch(`/api/sheets/${encodeURIComponent(id)}`)
+    if (res.ok) {
+      const { userName, groups } = (await res.json()) as { userName: string; groups: SheetGroup[] }
+      return { status: 'success', userName, groups }
     }
-    if (res.status === 404) return { status: 'notfound' }
-    if (!res.ok) return { status: 'error' }
-    const dto = (await res.json()) as SheetDto
-    return { status: 'success', data: toSurveyState(dto) }
+    const { type, expiryDays } = await readProblem(res)
+    if (type === PROBLEM.SHEET_EXPIRED && expiryDays !== undefined) {
+      return { status: 'expired', expiryDays }
+    }
+    if (type === PROBLEM.SHEET_NOT_FOUND) return { status: 'notFound' }
+    return { status: 'error' }
   } catch {
     return { status: 'error' }
   }
 }
 
-export const fetchPdfStatus = async (id: string): Promise<PdfStatusResult> => {
-  if (!isBackendEnabled()) return { status: 'failed', retryable: false }
-  try {
-    const res = await fetch(`${getApiBase()}/api/pdf/${id}/status`)
-    if (!res.ok) return failedResult(res.status)
-    return (await res.json()) as PdfStatusBody
-  } catch {
-    return { status: 'failed', retryable: true }
-  }
-}
+/** `unavailable` は、通信のエラーと 5xx。一時的な不調とみなし、状態の確認を続けてよい */
+export type PdfStatus = 'ready' | 'generating' | 'failed' | 'unavailable'
 
-export const regeneratePdf = async (id: string): Promise<RegenerateResult> => {
-  if (!isBackendEnabled()) return { status: 'failed', retryable: false }
+export const fetchPdfStatus = async (id: string): Promise<PdfStatus> => {
   try {
-    const res = await fetch(`${getApiBase()}/api/pdf/${id}/regenerate`, { method: 'POST' })
-    if (!res.ok) return failedResult(res.status)
-    return { status: 'accepted' }
+    const res = await fetch(`/api/sheets/${encodeURIComponent(id)}/pdf/status`)
+    if (!res.ok) return res.status >= 500 ? 'unavailable' : 'failed'
+    const { status } = (await res.json()) as { status: 'ready' | 'generating' | 'failed' }
+    return status
   } catch {
-    return { status: 'failed', retryable: true }
+    return 'unavailable'
   }
 }

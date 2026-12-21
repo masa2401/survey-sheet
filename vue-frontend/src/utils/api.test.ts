@@ -1,281 +1,159 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { testDefinition } from '@/testing/definition'
-import type { SurveyState } from '@/types'
+import { testSheetGroups } from '@/testing/sheet'
+import type { SaveSheetRequest } from '@/types'
 
 import {
   fetchDefinition,
   fetchPdfStatus,
   fetchSheet,
-  isBackendEnabled,
-  regeneratePdf,
-  saveSheet,
+  previewSheet,
+  requestCsv,
+  requestPdf,
+  shareSheet,
 } from './api'
 
-const mockSurveyState: SurveyState = {
-  userName: 'テストユーザー',
-  selections: [
-    {
-      categoryId: 1,
-      isChecked: true,
-      questions: [
-        {
-          questionId: 1,
-          answers: [{ answerId: 1, isChecked: true, value: 3 }],
-        },
-      ],
-    },
-  ],
+const mockFetch = (body: unknown, status = 200) =>
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(body, { status }))
+
+const mockProblem = (status: number, type: string, extra = {}) =>
+  mockFetch({ type, status, ...extra }, status)
+
+const mockNetworkError = () =>
+  vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+
+/** プロキシなどが返す、JSON でないエラー */
+const mockHtmlError = (status: number) =>
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html></html>', { status }))
+
+const REQUEST: SaveSheetRequest = {
+  idempotencyKey: 'key-1',
+  version: 'test-version',
+  userName: '山田',
+  groups: [{ id: 'common', questions: [{ id: 1, items: [{ id: 1, value: 3 }] }] }],
 }
 
 describe('fetchDefinition', () => {
   it('定義の API を相対のパスで呼び、応答をそのまま返す', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(testDefinition))
+    const fetchSpy = mockFetch(testDefinition)
 
     expect(await fetchDefinition()).toEqual(testDefinition)
     expect(fetchSpy).toHaveBeenCalledWith('/api/survey')
   })
 
   it('応答が ok でない場合は null を返す', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json({ title: 'Internal Server Error' }, { status: 500 }),
-    )
+    mockFetch({ title: 'Internal Server Error' }, 500)
 
     expect(await fetchDefinition()).toBeNull()
   })
 
   it('通信に失敗した場合は null を返す', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    mockNetworkError()
 
     expect(await fetchDefinition()).toBeNull()
   })
 })
 
-describe('isBackendEnabled', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
+describe('シートを送る API', () => {
+  it.each([
+    ['previewSheet', previewSheet, '/api/sheets/preview'],
+    ['shareSheet', shareSheet, '/api/sheets/share'],
+    ['requestCsv', requestCsv, '/api/sheets/csv'],
+    ['requestPdf', requestPdf, '/api/sheets/pdf'],
+  ])('%s は %s に JSON で送り、応答をそのまま返す', async (_, send, path) => {
+    const data = { id: 'sheet-1' }
+    const fetchSpy = mockFetch(data)
+
+    expect(await send(REQUEST)).toEqual({ status: 'success', data })
+    expect(fetchSpy).toHaveBeenCalledWith(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(REQUEST),
+    })
   })
 
-  it('VITE_API_BASE_URL が設定されている場合は true を返す', () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    expect(isBackendEnabled()).toBe(true)
+  it('バージョンが違うエラーは versionMismatch を返す', async () => {
+    mockProblem(409, '/problems/version-mismatch')
+    expect(await shareSheet(REQUEST)).toEqual({ status: 'versionMismatch' })
   })
 
-  it('VITE_API_BASE_URL が未設定の場合は false を返す', () => {
-    vi.stubEnv('VITE_API_BASE_URL', '')
-    expect(isBackendEnabled()).toBe(false)
-  })
-})
-
-describe('saveSheet', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.unstubAllEnvs()
+  it('冪等キーの食い違いのエラーは keyConflict を返す', async () => {
+    mockProblem(422, '/problems/idempotency-key-conflict')
+    expect(await shareSheet(REQUEST)).toEqual({ status: 'keyConflict' })
   })
 
-  it('バックエンド無効時は null を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', '')
-    const id = await saveSheet(mockSurveyState)
-    expect(id).toBeNull()
+  it('種類の無いエラーは、ステータスコードが同じでも error を返す', async () => {
+    mockProblem(409, 'about:blank')
+    expect(await shareSheet(REQUEST)).toEqual({ status: 'error' })
   })
 
-  it('保存成功時に ID を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ id: 'abc123' }), { status: 200 }),
-    )
-    const id = await saveSheet(mockSurveyState)
-    expect(id).toBe('abc123')
-  })
+  it('JSON でないエラーと通信のエラーは error を返す', async () => {
+    mockHtmlError(502)
+    expect(await shareSheet(REQUEST)).toEqual({ status: 'error' })
 
-  it('レスポンスが ok でない場合はエラーを throw する', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 500 }))
-    await expect(saveSheet(mockSurveyState)).rejects.toThrow('保存に失敗しました')
-  })
-
-  it('POST リクエストが送信される', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(JSON.stringify({ id: 'abc123' }), { status: 200 }))
-    await saveSheet(mockSurveyState)
-    expect(fetchSpy).toHaveBeenCalledWith(
-      expect.stringContaining('/api/sheets'),
-      expect.objectContaining({ method: 'POST' }),
-    )
+    mockNetworkError()
+    expect(await shareSheet(REQUEST)).toEqual({ status: 'error' })
   })
 })
 
 describe('fetchSheet', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.unstubAllEnvs()
+  it('名前と文言つきの回答を返す', async () => {
+    const fetchSpy = mockFetch({ userName: '山田', groups: testSheetGroups })
+
+    expect(await fetchSheet('sheet-1')).toEqual({
+      status: 'success',
+      userName: '山田',
+      groups: testSheetGroups,
+    })
+    expect(fetchSpy).toHaveBeenCalledWith('/api/sheets/sheet-1')
   })
 
-  it('バックエンド無効時は null を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', '')
-    const result = await fetchSheet('sheet-1')
-    expect(result).toEqual({ status: 'error' })
+  it('共有 URL の ID は、パスの区切りとして読まれないように送る', async () => {
+    const fetchSpy = mockProblem(404, '/problems/sheet-not-found')
+
+    await fetchSheet('../survey')
+
+    expect(fetchSpy).toHaveBeenCalledWith('/api/sheets/..%2Fsurvey')
   })
 
-  it('取得成功時に status: success とデータを返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    const mockDto = {
-      userName: 'テストユーザー',
-      categories: [
-        {
-          categoryId: 1,
-          questions: [{ questionId: 1, answers: [{ answerId: 1, value: 3 }] }],
-        },
-      ],
-    }
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify(mockDto), { status: 200 }),
-    )
-    const result = await fetchSheet('sheet-1')
-    expect(result).toMatchObject({ status: 'success', data: { userName: 'テストユーザー' } })
+  it('期限切れは expired と日数を返す', async () => {
+    mockProblem(410, '/problems/sheet-expired', { expiryDays: 5 })
+    expect(await fetchSheet('sheet-1')).toEqual({ status: 'expired', expiryDays: 5 })
   })
 
-  it('410 の場合は status: expired と expiryDays を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ expiryDays: 5 }), { status: 410 }),
-    )
-    const result = await fetchSheet('sheet-1')
-    expect(result).toEqual({ status: 'expired', expiryDays: 5 })
+  it('シートが無いエラーは notFound を返す', async () => {
+    mockProblem(404, '/problems/sheet-not-found')
+    expect(await fetchSheet('sheet-1')).toEqual({ status: 'notFound' })
   })
 
-  it.each([400, 401, 403, 429, 500, 503])(
-    '404 以外のエラーステータス（%i）の場合は status: error を返す',
-    async (statusCode) => {
-      vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: statusCode }))
-      const result = await fetchSheet('sheet-1')
-      expect(result).toEqual({ status: 'error' })
-    },
-  )
+  it('そのほかのエラーと通信のエラーは error を返す', async () => {
+    mockHtmlError(404)
+    expect(await fetchSheet('sheet-1')).toEqual({ status: 'error' })
 
-  it('ネットワークエラー時は null を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network Error'))
-    const result = await fetchSheet('sheet-1')
-    expect(result).toEqual({ status: 'error' })
+    mockNetworkError()
+    expect(await fetchSheet('sheet-1')).toEqual({ status: 'error' })
   })
 })
 
 describe('fetchPdfStatus', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.unstubAllEnvs()
+  it.each(['ready', 'generating', 'failed'] as const)('%s をそのまま返す', async (status) => {
+    const fetchSpy = mockFetch({ status })
+
+    expect(await fetchPdfStatus('sheet-1')).toBe(status)
+    expect(fetchSpy).toHaveBeenCalledWith('/api/sheets/sheet-1/pdf/status')
   })
 
-  it('バックエンド無効時はリトライできない失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', '')
-    const result = await fetchPdfStatus('abc123')
-    expect(result).toEqual({ status: 'failed', retryable: false })
+  it('4xx は、やり直しても変わらないので failed を返す', async () => {
+    mockProblem(410, '/problems/sheet-expired', { expiryDays: 5 })
+    expect(await fetchPdfStatus('sheet-1')).toBe('failed')
   })
 
-  it('ready の場合は status と downloadUrl を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ status: 'ready', downloadUrl: 'https://example.com/x.pdf' }), {
-        status: 200,
-      }),
-    )
-    const result = await fetchPdfStatus('abc123')
-    expect(result).toEqual({ status: 'ready', downloadUrl: 'https://example.com/x.pdf' })
-  })
+  it('5xx と通信のエラーは unavailable を返す', async () => {
+    mockHtmlError(503)
+    expect(await fetchPdfStatus('sheet-1')).toBe('unavailable')
 
-  it('generating の場合は status のみ返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ status: 'generating' }), {
-        status: 200,
-      }),
-    )
-    const result = await fetchPdfStatus('abc123')
-    expect(result).toEqual({ status: 'generating' })
-  })
-
-  it('4xx の場合はリトライできない失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }))
-    const result = await fetchPdfStatus('abc123')
-    expect(result).toEqual({ status: 'failed', retryable: false })
-  })
-
-  it('429 は 4xx としてリトライできない失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 429 }))
-    const result = await fetchPdfStatus('abc123')
-    expect(result).toEqual({ status: 'failed', retryable: false })
-  })
-
-  it('5xx の場合はリトライできる失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }))
-    const result = await fetchPdfStatus('abc123')
-    expect(result).toEqual({ status: 'failed', retryable: true })
-  })
-
-  it('ネットワークエラー時はリトライできる失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network Error'))
-    const result = await fetchPdfStatus('abc123')
-    expect(result).toEqual({ status: 'failed', retryable: true })
-  })
-})
-
-describe('regeneratePdf', () => {
-  afterEach(() => {
-    vi.restoreAllMocks()
-    vi.unstubAllEnvs()
-  })
-
-  it('バックエンド無効時はリトライできない失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', '')
-    const result = await regeneratePdf('sheet-1')
-    expect(result).toEqual({ status: 'failed', retryable: false })
-  })
-
-  it('レスポンスが ok の場合は accepted を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 202 }))
-    const result = await regeneratePdf('sheet-1')
-    expect(result).toEqual({ status: 'accepted' })
-  })
-
-  it('4xx の場合はリトライできない失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 429 }))
-    const result = await regeneratePdf('sheet-1')
-    expect(result).toEqual({ status: 'failed', retryable: false })
-  })
-
-  it('5xx の場合はリトライできる失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 502 }))
-    const result = await regeneratePdf('sheet-1')
-    expect(result).toEqual({ status: 'failed', retryable: true })
-  })
-
-  it('POST リクエストが送信される', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response(null, { status: 202 }))
-    await regeneratePdf('sheet-1')
-    expect(fetchSpy).toHaveBeenCalledWith(
-      expect.stringContaining('/api/pdf/sheet-1/regenerate'),
-      expect.objectContaining({ method: 'POST' }),
-    )
-  })
-
-  it('ネットワークエラー時はリトライできる失敗を返す', async () => {
-    vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:8080')
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Network Error'))
-    const result = await regeneratePdf('sheet-1')
-    expect(result).toEqual({ status: 'failed', retryable: true })
+    mockNetworkError()
+    expect(await fetchPdfStatus('sheet-1')).toBe('unavailable')
   })
 })

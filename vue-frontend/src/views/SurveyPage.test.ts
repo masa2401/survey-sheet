@@ -5,9 +5,9 @@ import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { ROUTES } from '@/router/routes'
 import { itemKey } from '@/stores/useAnswerStore'
 import { testDefinition } from '@/testing/definition'
-import { ROUTES } from '@/utils/constants'
 import { getDefinition } from '@/utils/definition'
 
 import SurveyPage from './SurveyPage.vue'

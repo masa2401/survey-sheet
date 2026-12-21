@@ -13,7 +13,7 @@ import { clearReset, wasReset } from '@/utils/versionCheck'
 
 const store = useAnswerStore()
 const t = useTexts()
-const { goToSurvey } = useNavigation()
+const { visitSurvey } = useNavigation()
 
 // 読み込みに失敗したときは App.vue が失敗の画面を出すので、この画面では定義がある
 const definition = getDefinition()!
@@ -145,7 +145,7 @@ const focusFirstCard = (): void => {
         icon="fa-solid fa-arrow-right"
         :label="t.top.start"
         animation-type="bounce"
-        @click="goToSurvey"
+        @click="visitSurvey"
       />
       <Tooltip v-else>
         <TooltipTrigger as-child>

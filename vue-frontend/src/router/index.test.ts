@@ -5,12 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { itemKey, useAnswerStore } from '@/stores/useAnswerStore'
 import { testDefinition } from '@/testing/definition'
-import { ROUTES } from '@/utils/constants'
 import { getDefinition } from '@/utils/definition'
-import { encodeSurveyState } from '@/utils/shareUtils'
 import { wasReset } from '@/utils/versionCheck'
 
 import router, { requiresAnswersGuard, versionResetGuard, visibleGroupsGuard } from './index'
+import { ROUTES } from './routes'
 
 vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
 vi.mock('@/utils/versionCheck', () => ({ wasReset: vi.fn() }))
@@ -33,6 +32,7 @@ describe('router', () => {
 
     const store = useAnswerStore()
     store.setItemChecked(ANSWERED_ITEM, true)
+    store.setItemValue(ANSWERED_ITEM, 3)
     await router.push(ROUTES.RESULT)
     expect(router.currentRoute.value.name).toBe('result')
 
@@ -60,7 +60,7 @@ describe('router', () => {
   })
 })
 
-describe('requiresAnserGuard', () => {
+describe('requiresAnswersGuard', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.mocked(getDefinition).mockReturnValue(testDefinition)
@@ -94,9 +94,19 @@ describe('requiresAnserGuard', () => {
     expect(next).toHaveBeenCalledWith(ROUTES.TOP)
   })
 
-  it('回答が1件以上ある状態では、/result にそのまま遷移できる', () => {
+  it('チェックしただけで評価が未選択なら、/top へリダイレクトされる', () => {
+    useAnswerStore().setItemChecked(ANSWERED_ITEM, true)
+    const next = vi.fn()
+
+    requiresAnswersGuard(buildTo(true), {} as RouteLocationNormalized, next)
+
+    expect(next).toHaveBeenCalledWith(ROUTES.TOP)
+  })
+
+  it('評価まで済んだ項目が1つ以上あれば、/result にそのまま遷移できる', () => {
     const store = useAnswerStore()
     store.setItemChecked(ANSWERED_ITEM, true)
+    store.setItemValue(ANSWERED_ITEM, 3)
     const next = vi.fn()
 
     requiresAnswersGuard(buildTo(true), {} as RouteLocationNormalized, next)
@@ -109,16 +119,6 @@ describe('requiresAnserGuard', () => {
     const next = vi.fn()
 
     requiresAnswersGuard(buildTo(true, { id: 'shared-id' }), {} as RouteLocationNormalized, next)
-
-    expect(next).toHaveBeenCalledWith()
-  })
-
-  it('URLに共有データ（data=）が含まれる場合は、回答の有無に関わらず /result に遷移できる', () => {
-    useAnswerStore()
-    const data = encodeSurveyState({ userName: 'x', selections: [] })!
-    const next = vi.fn()
-
-    requiresAnswersGuard(buildTo(true, { data }), {} as RouteLocationNormalized, next)
 
     expect(next).toHaveBeenCalledWith()
   })

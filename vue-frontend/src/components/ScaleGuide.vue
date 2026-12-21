@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { useTexts } from '@/composables/useTexts'
 import { getDefinition } from '@/utils/definition'
+import { toStars } from '@/utils/stars'
 
 const t = useTexts()
 const levels = getDefinition()!.display.scale.levels
-
-const stars = (level: number): string => '★'.repeat(level) + '☆'.repeat(levels.length - level)
 </script>
 
 <template>
@@ -16,7 +15,7 @@ const stars = (level: number): string => '★'.repeat(level) + '☆'.repeat(leve
       v-for="(description, index) in levels"
       :key="index"
     >
-      {{ t.scaleGuide.level(stars(index + 1), description) }}
+      {{ t.scaleGuide.level(toStars(index + 1, levels.length), description) }}
     </li>
   </ul>
 </template>

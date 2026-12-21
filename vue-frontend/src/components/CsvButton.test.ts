@@ -1,6 +1,5 @@
 import { defineComponent } from 'vue'
 
-import { createTestingPinia } from '@pinia/testing'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,103 +9,87 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import * as csvUtils from '@/utils/csvUtils'
+import { requestCsv } from '@/utils/api'
+import { startDownload } from '@/utils/download'
 
 import CsvButton from './CsvButton.vue'
 
+vi.mock('@/utils/download', () => ({ startDownload: vi.fn() }))
+
+const DOWNLOAD_URL = '/api/sheets/sheet-1/csv'
+
 const Host = defineComponent({
   components: { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, CsvButton },
+  props: { save: { type: Function, required: true } },
   emits: ['done'],
   template: `
     <DropdownMenu :open="true">
       <DropdownMenuTrigger>開く</DropdownMenuTrigger>
       <DropdownMenuContent>
-        <CsvButton @done="$emit('done')" />
+        <CsvButton :save="save" @done="$emit('done')" />
       </DropdownMenuContent>
     </DropdownMenu>
   `,
 })
 
-const renderButton = () =>
-  render(Host, {
-    global: {
-      plugins: [
-        createTestingPinia({
-          initialState: {
-            survey: { userName: 'テストユーザー', selections: [] },
-          },
-        }),
-      ],
-      stubs: { 'font-awesome-icon': true },
-    },
-  })
-
 const findMenuItem = () => screen.findByRole('menuitem')
 
 describe('CsvButton', () => {
+  const save = vi.fn()
+
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.mocked(startDownload).mockReset()
+    save.mockReset().mockResolvedValue({ downloadUrl: DOWNLOAD_URL })
   })
 
-  // ─── 表示 ────────────────────────────────────────────────────
+  const renderButton = () =>
+    render(Host, { props: { save }, global: { stubs: { 'font-awesome-icon': true } } })
 
-  it('初期状態では「CSVとして保存」と表示される', async () => {
+  it('押すまでは「CSVとして保存」と表示し、保存もしない', async () => {
     renderButton()
+
     expect(await findMenuItem()).toHaveTextContent('CSVとして保存')
-  })
-
-  it('初期状態では data-feedback が付かない', async () => {
-    renderButton()
     expect(await findMenuItem()).not.toHaveAttribute('data-feedback')
+    expect(save).not.toHaveBeenCalled()
   })
 
-  // ─── ダウンロード成功 ──────────────────────────────────────────
-
-  it('ダウンロード成功時に data-feedback が success になる', async () => {
-    vi.spyOn(csvUtils, 'downloadCsv').mockReturnValue(true)
+  it('押すとシートを保存し、できた CSV をダウンロードする', async () => {
     const user = userEvent.setup()
     renderButton()
 
     await user.click(await findMenuItem())
 
+    expect(save).toHaveBeenCalledExactlyOnceWith(requestCsv)
+    expect(startDownload).toHaveBeenCalledExactlyOnceWith(DOWNLOAD_URL)
+    expect(await findMenuItem()).toHaveTextContent('ダウンロード完了')
     expect(await findMenuItem()).toHaveAttribute('data-feedback', 'success')
   })
 
-  it('ダウンロード成功時に「ダウンロード完了」と表示される', async () => {
-    vi.spyOn(csvUtils, 'downloadCsv').mockReturnValue(true)
-    const user = userEvent.setup()
+  it('保存中は「保存中...」と表示し、続けて押しても1回しか保存しない', async () => {
+    save.mockReturnValue(new Promise(() => {}))
+    const user = userEvent.setup({ pointerEventsCheck: 0 })
     renderButton()
 
     await user.click(await findMenuItem())
-
-    expect(await findMenuItem()).toHaveTextContent('ダウンロード完了')
-  })
-
-  // ─── ダウンロード失敗 ──────────────────────────────────────────
-
-  it('ダウンロード失敗時に data-feedback が error になる', async () => {
-    vi.spyOn(csvUtils, 'downloadCsv').mockReturnValue(false)
-    const user = userEvent.setup()
-    renderButton()
-
     await user.click(await findMenuItem())
 
-    expect(await findMenuItem()).toHaveAttribute('data-feedback', 'error')
+    expect(await findMenuItem()).toHaveTextContent('保存中...')
+    expect(save).toHaveBeenCalledOnce()
   })
 
-  it('ダウンロード失敗時に「保存に失敗しました」と表示される', async () => {
-    vi.spyOn(csvUtils, 'downloadCsv').mockReturnValue(false)
+  it('保存に失敗したら、ダウンロードせずに失敗を表示する', async () => {
+    save.mockResolvedValue(null)
     const user = userEvent.setup()
     renderButton()
 
     await user.click(await findMenuItem())
 
     expect(await findMenuItem()).toHaveTextContent('保存に失敗しました')
+    expect(await findMenuItem()).toHaveAttribute('data-feedback', 'error')
+    expect(startDownload).not.toHaveBeenCalled()
   })
 
-  // ─── 自動クローズ ──────────────────────────────────────────────
-
-  describe('成功後の自動クローズ', () => {
+  describe('結果を表示した後', () => {
     beforeEach(() => {
       vi.useFakeTimers()
     })
@@ -115,42 +98,27 @@ describe('CsvButton', () => {
       vi.useRealTimers()
     })
 
-    it('成功の2秒後に done イベントが emit される', async () => {
-      vi.spyOn(csvUtils, 'downloadCsv').mockReturnValue(true)
+    it('成功の2秒後に done を送る', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const { emitted } = renderButton()
 
       await user.click(await findMenuItem())
-
       expect(emitted('done')).toBeUndefined()
 
       await vi.advanceTimersByTimeAsync(2000)
-
-      expect(emitted('done')).toBeTruthy()
+      expect(emitted('done')).toHaveLength(1)
     })
 
-    it('失敗表示は2秒後に元の表示へ戻る', async () => {
-      vi.spyOn(csvUtils, 'downloadCsv').mockReturnValue(false)
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-      renderButton()
-
-      await user.click(await findMenuItem())
-      expect(await findMenuItem()).toHaveAttribute('data-feedback', 'error')
-
-      await vi.advanceTimersByTimeAsync(2000)
-
-      expect(await findMenuItem()).not.toHaveAttribute('data-feedback')
-      expect(await findMenuItem()).toHaveTextContent('CSVとして保存')
-    })
-
-    it('失敗時は done イベントが emit されない', async () => {
-      vi.spyOn(csvUtils, 'downloadCsv').mockReturnValue(false)
+    it('失敗の2秒後に元の表示へ戻り、done は送らない', async () => {
+      save.mockResolvedValue(null)
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const { emitted } = renderButton()
 
       await user.click(await findMenuItem())
       await vi.advanceTimersByTimeAsync(2000)
 
+      expect(await findMenuItem()).toHaveTextContent('CSVとして保存')
+      expect(await findMenuItem()).not.toHaveAttribute('data-feedback')
       expect(emitted('done')).toBeUndefined()
     })
   })

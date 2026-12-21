@@ -3,12 +3,16 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
 import BaseButton from '@/components/BaseButton.vue'
 import { useNameCommit } from '@/composables/useNameCommit'
+import { useTexts } from '@/composables/useTexts'
+import { getDefinition } from '@/utils/definition'
 
 interface Props {
   /** 初期値。useNameCommit生成時に一度だけ読み取られ、以降のpropsの変更には反応しない */
   initialName: string
   /** 現在表示すべき名前。store.userNameの変更にリアクティブに追従する */
   displayName: string
+  /** 名前の後ろに続く見出しの文 */
+  suffix: string
 }
 
 const props = defineProps<Props>()
@@ -17,22 +21,26 @@ const emit = defineEmits<{
   commit: [name: string]
 }>()
 
-const NAME_MAX_LENGTH = 20
-const NAME_PLACEHOLDER = 'お名前を入力'
+const t = useTexts()
+const maxLength = getDefinition()!.limits.userNameMaxLength
 
 const {
   phase: namePhase,
   draft: nameDraft,
   isNameInputting,
   showEditButton,
-  errorMessage: nameErrorMessage,
   editableWindowMs,
   requestCommit: requestNameCommit,
   cancelPendingCommit: cancelNameCommit,
   startEdit: startNameEdit,
+  commitDraft,
+  lock,
 } = useNameCommit(props.initialName, {
   onCommit: (name) => emit('commit', name),
 })
+
+// シートを保存する操作は共有メニューにあるので、確定と固定は親から呼ぶ
+defineExpose({ commitDraft, lock })
 
 /**
  * 確定済みで入力欄を表示しない状態。確定待ち（confirming）は再フォーカスで確定を
@@ -55,8 +63,12 @@ const handleNameFocus = (): void => cancelNameCommit()
 
 const handleNameBlur = (): void => requestNameCommit()
 
+/** 日本語入力の変換を確定する Enter か。Safari は変換が終わってから keydown を送るので、keyCode も見る */
+const isComposingKey = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229
+
 const handleNameKeydown = (event: KeyboardEvent): void => {
-  if (event.key !== 'Enter') return
+  // 変換の途中でフォーカスを外すと、Mac の Chrome で確定した文字が2回入る
+  if (event.key !== 'Enter' || isComposingKey(event)) return
   event.preventDefault()
   ;(event.target as HTMLInputElement).blur()
 }
@@ -81,7 +93,7 @@ watch(showEditButton, (visible) => {
     class="sr-only"
     aria-live="polite"
   >
-    {{ displayName }} 様のスキルシート
+    {{ displayName }}{{ suffix }}
   </h2>
   <div
     class="flex min-w-0 flex-wrap items-baseline justify-center gap-1 text-3xl font-extrabold sm:text-4xl print:text-2xl"
@@ -93,7 +105,7 @@ watch(showEditButton, (visible) => {
       <span
         class="invisible col-start-1 row-start-1 overflow-hidden px-2 whitespace-pre"
         aria-hidden="true"
-        >{{ nameDraft || NAME_PLACEHOLDER }}</span
+        >{{ nameDraft || t.nameHeading.placeholder }}</span
       >
       <!-- 確定後は入力欄ではなく表示用テキストにする。読み上げは sr-only の h2 が担うため aria-hidden。
            px-2 と透明な border-b-2 は入力欄と位置・高さを揃えるため -->
@@ -113,38 +125,13 @@ watch(showEditButton, (visible) => {
         size="1"
         class="col-start-1 row-start-1 w-full min-w-0 rounded-lg border-b-2 border-dashed border-transparent bg-field px-2 text-center transition-colors placeholder:text-muted-foreground read-only:cursor-default read-only:bg-transparent hover:border-ring read-only:hover:border-transparent focus:border-ring read-only:focus:border-transparent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none print:break-after-avoid print:border-none print:ring-0"
         :readonly="!isNameInputting"
-        :maxlength="NAME_MAX_LENGTH"
-        :aria-label="`お名前（${NAME_MAX_LENGTH}文字まで）`"
-        :aria-invalid="Boolean(nameErrorMessage)"
-        :aria-describedby="nameErrorMessage ? 'name-input-error' : undefined"
-        :placeholder="NAME_PLACEHOLDER"
+        :maxlength="maxLength"
+        :aria-label="t.nameHeading.label(maxLength)"
+        :placeholder="t.nameHeading.placeholder"
         @focus="handleNameFocus"
         @blur="handleNameBlur"
         @keydown="handleNameKeydown"
       />
-      <!-- 名前の真下。編集ボタンと同じ2行目だが、表示される phase が異なるため同時には出ない。
-           幅0の箱で左右へはみ出させ、メッセージ幅が列幅（＝名前欄の幅）を押し広げないようにする。
-           見た目は TooltipContent に合わせるが data-slot は分ける（e2e の guestHint が
-           [data-slot="tooltip-content"] で取得しているため、同じ属性だと複数マッチになる） -->
-      <div
-        v-if="nameErrorMessage"
-        class="col-start-1 row-start-2 flex w-0 justify-center justify-self-center pt-3 print:hidden"
-      >
-        <p
-          id="name-input-error"
-          data-slot="name-error"
-          role="alert"
-          class="relative w-max max-w-[90vw] rounded-md bg-foreground px-3 py-1.5 text-xs font-normal text-nowrap text-background"
-        >
-          <!-- TooltipArrow 相当。上向きに出すため本体の上辺へまたがらせる -->
-          <span
-            class="absolute -top-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45 rounded-xs bg-foreground"
-            aria-hidden="true"
-          ></span>
-          {{ nameErrorMessage }}
-        </p>
-      </div>
-
       <!-- 名前の真下に置くため同じ列の2行目に配置する。幅0の箱の中で中央揃えにして左右へ
            はみ出させ、ボタン幅が列幅（＝名前欄の幅）を押し広げないようにする -->
       <div
@@ -159,7 +146,7 @@ watch(showEditButton, (visible) => {
             @click="handleStartEdit"
           >
             <font-awesome-icon icon="fa-solid fa-pen-to-square" />
-            名前を編集する
+            {{ t.nameHeading.edit }}
           </BaseButton>
           <div
             class="h-1 w-full overflow-hidden rounded-full bg-primary/20"
@@ -175,6 +162,6 @@ watch(showEditButton, (visible) => {
         </div>
       </div>
     </div>
-    <span aria-hidden="true">様のスキルシート</span>
+    <span aria-hidden="true">{{ suffix }}</span>
   </div>
 </template>

@@ -14,6 +14,15 @@ export const checkVersion = (): void => {
   reset = true
 }
 
+/**
+ * 使っている途中でバージョンが変わったとき（409）に、ページを読み込み直して新しい定義を使う。
+ * バージョンを空にしておくので、読み込み直した後の checkVersion で必ず初期値に戻る
+ */
+export const restartWithNewVersion = (): void => {
+  useAnswerStore().version = ''
+  window.location.reload()
+}
+
 export const wasReset = (): boolean => reset
 
 export const clearReset = (): void => {

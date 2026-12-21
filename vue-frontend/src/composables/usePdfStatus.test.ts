@@ -1,561 +1,268 @@
-import { type Ref, ref } from 'vue'
-
-import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
+import { render } from '@testing-library/vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import * as apiUtils from '@/utils/api'
+import { fetchPdfStatus, requestPdf } from '@/utils/api'
 
 import { type UsePdfStatusReturn, usePdfStatus } from './usePdfStatus'
 
+vi.mock('@/utils/api', () => ({ fetchPdfStatus: vi.fn(), requestPdf: vi.fn() }))
+
 const FAST_INTERVAL_MS = 2_000
+const SLOW_INTERVAL_MS = 5_000
 const SLOW_THRESHOLD_MS = 20_000
 const TIMEOUT_MS = 60_000
-const MAX_RETRYABLE_FAILURES = 3
+const READY_DISPLAY_MS = 2_000
 
-/** 初回ポーリングは待機なしで走るため、応答の解決だけ待てばよい */
-const advanceToNextPoll = async () => {
-  vi.advanceTimersByTime(FAST_INTERVAL_MS)
-  await flushPromises()
-}
+const SHEET = { id: 'sheet-1', downloadUrl: '/api/sheets/sheet-1/pdf' }
 
-const mountedWrappers: VueWrapper[] = []
-
-/**
- * `usePdfStatus` は `onUnmounted` で後片付けを登録するため、
- * コンポーネントの `setup` の中で呼ぶ必要がある。
- * setup の外で呼ぶと Vue が警告を出したうえで登録自体が行われず、
- * アンマウント時にタイマーが止まる経路が検証できない。
- *
- * * 既定では `request()` まで呼ぶ。開始前の挙動を見る時は `requested: false` を渡す。
- */
-const mountPdfStatus = (sheetId: Ref<string | null>, { requested = true } = {}) => {
-  let api!: UsePdfStatusReturn
-  const wrapper = mount({
-    setup() {
-      api = usePdfStatus(sheetId)
-      if (requested) api.request()
-      return () => null
-    },
-  })
-  mountedWrappers.push(wrapper)
-  return { wrapper, ...api }
-}
+const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
 describe('usePdfStatus', () => {
+  const save = vi.fn()
+  const onReady = vi.fn()
+
   beforeEach(() => {
     vi.useFakeTimers()
+    save.mockReset().mockResolvedValue(SHEET)
+    onReady.mockReset()
+    vi.mocked(fetchPdfStatus).mockReset().mockResolvedValue('generating')
   })
+
   afterEach(() => {
-    mountedWrappers.splice(0).forEach((wrapper) => wrapper.unmount())
     vi.useRealTimers()
-    vi.restoreAllMocks()
   })
 
-  it('sheetId が null の間は waiting のまま', () => {
-    const sheetId = ref<string | null>(null)
-    const { state } = mountPdfStatus(sheetId)
-    expect(state.value).toBe('waiting')
-  })
-
-  it('request を呼ぶと generating に遷移する', async () => {
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockReturnValue(new Promise(() => {}))
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
-    expect(state.value).toBe('generating')
-  })
-
-  it('初回ポーリングは待機なしで実行される', async () => {
-    const fetchSpy = vi
-      .spyOn(apiUtils, 'fetchPdfStatus')
-      .mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    const { request } = mountPdfStatus(sheetId, { requested: false })
-
-    request()
-    await flushPromises()
-
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-  })
-
-  it('ready が返ると ready になり downloadUrl がセットされる', async () => {
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({
-      status: 'ready',
-      downloadUrl: 'https://example.com/skill.pdf',
+  // `onUnmounted` で後片付けを登録するため、コンポーネントの setup の中で呼ぶ
+  const mountPdfStatus = () => {
+    let api!: UsePdfStatusReturn
+    const { unmount } = render({
+      setup() {
+        api = usePdfStatus(save, onReady)
+        return () => null
+      },
     })
-    const sheetId = ref<string | null>('sheet-1')
-    const { state, downloadUrl } = mountPdfStatus(sheetId)
-    await flushPromises()
+    return { unmount, ...api }
+  }
+
+  /** PDF を頼み、最初の状態の確認が返るまで進める */
+  const mountAndRequest = async () => {
+    const pdf = mountPdfStatus()
+    void pdf.request()
+    await advance(0)
+    return pdf
+  }
+
+  // ─── 開始 ─────────────────────────────────────────────────────
+
+  it('頼むまでは、保存も状態の確認もしない', async () => {
+    const { state } = mountPdfStatus()
+    await advance(FAST_INTERVAL_MS)
+
+    expect(state.value).toBe('idle')
+    expect(save).not.toHaveBeenCalled()
+    expect(fetchPdfStatus).not.toHaveBeenCalled()
+  })
+
+  it('頼むとすぐに generating になり、保存が済んだら待たずに状態を確かめる', async () => {
+    const { state, request } = mountPdfStatus()
+
+    void request()
+    expect(state.value).toBe('generating')
+    expect(save).toHaveBeenCalledExactlyOnceWith(requestPdf)
+
+    await advance(0)
+    expect(fetchPdfStatus).toHaveBeenCalledExactlyOnceWith('sheet-1')
+  })
+
+  it('保存に失敗したら error になり、状態は確かめない', async () => {
+    save.mockResolvedValue(null)
+    const { state } = await mountAndRequest()
+
+    expect(state.value).toBe('error')
+    expect(fetchPdfStatus).not.toHaveBeenCalled()
+  })
+
+  it('処理中に続けて頼んでも、最初からやり直さない', async () => {
+    const { request, progress } = await mountAndRequest()
+    await advance(SLOW_THRESHOLD_MS / 2)
+
+    void request()
+    await advance(0)
+
+    expect(save).toHaveBeenCalledOnce()
+    expect(progress.value).toBe(50)
+  })
+
+  // ─── 完了 ─────────────────────────────────────────────────────
+
+  it('できたらダウンロードを1回だけ始め、2秒後に、もう一度頼める状態へ戻る', async () => {
+    vi.mocked(fetchPdfStatus).mockResolvedValue('ready')
+    const { state, request } = await mountAndRequest()
+
     expect(state.value).toBe('ready')
-    expect(downloadUrl.value).toBe('https://example.com/skill.pdf')
+    expect(onReady).toHaveBeenCalledExactlyOnceWith(SHEET.downloadUrl)
+
+    await advance(READY_DISPLAY_MS)
+    expect(state.value).toBe('idle')
+    expect(fetchPdfStatus).toHaveBeenCalledOnce()
+
+    void request()
+    await advance(0)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(onReady).toHaveBeenCalledTimes(2)
   })
 
-  it('generating が続く場合は FAST_INTERVAL_MS 間隔でポーリングする', async () => {
-    const fetchSpy = vi
-      .spyOn(apiUtils, 'fetchPdfStatus')
-      .mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    mountPdfStatus(sheetId)
-    await flushPromises()
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  it('すぐにできたら、20秒を過ぎても slow や error に変わらない', async () => {
+    vi.mocked(fetchPdfStatus).mockResolvedValue('ready')
+    const { state } = await mountAndRequest()
 
-    await advanceToNextPoll()
-    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    await advance(TIMEOUT_MS)
+
+    expect(state.value).toBe('idle')
   })
 
-  // ─── 進捗と slow 遷移 ────────────────────────────
+  // ─── 待つ間 ───────────────────────────────────────────────────
 
-  it('progress は経過時間に応じて 0 から 100 まで進む', async () => {
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    const { progress } = mountPdfStatus(sheetId)
-    await flushPromises()
+  it('generating の間は2秒ごとに確かめる', async () => {
+    await mountAndRequest()
+
+    await advance(FAST_INTERVAL_MS - 1)
+    expect(fetchPdfStatus).toHaveBeenCalledTimes(1)
+
+    await advance(1)
+    expect(fetchPdfStatus).toHaveBeenCalledTimes(2)
+  })
+
+  it('進み具合は、頼んだ時刻からの経過時間に応じて 0 から 100 まで進む', async () => {
+    const { progress } = await mountAndRequest()
     expect(progress.value).toBe(0)
 
-    vi.advanceTimersByTime(SLOW_THRESHOLD_MS / 2)
-    await flushPromises()
-    expect(progress.value).toBeGreaterThanOrEqual(45)
-    expect(progress.value).toBeLessThanOrEqual(55)
+    await advance(SLOW_THRESHOLD_MS / 2)
+    expect(progress.value).toBe(50)
 
-    vi.advanceTimersByTime(SLOW_THRESHOLD_MS)
-    await flushPromises()
+    await advance(SLOW_THRESHOLD_MS)
     expect(progress.value).toBe(100)
   })
 
-  it('SLOW_THRESHOLD_MS を超えると slow に遷移する', async () => {
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
-    expect(state.value).toBe('generating')
-
-    vi.advanceTimersByTime(SLOW_THRESHOLD_MS)
-    await flushPromises()
+  it('20秒を過ぎると slow になり、5秒ごとの確認に変わる', async () => {
+    const { state } = await mountAndRequest()
+    await advance(SLOW_THRESHOLD_MS + FAST_INTERVAL_MS)
     expect(state.value).toBe('slow')
+    const count = vi.mocked(fetchPdfStatus).mock.calls.length
+
+    await advance(SLOW_INTERVAL_MS)
+
+    expect(fetchPdfStatus).toHaveBeenCalledTimes(count + 1)
   })
 
-  it('TIMEOUT_MS を超えても ready にならない場合は error になる', async () => {
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
+  it('60秒を過ぎてもできなければ error になり、確かめるのをやめる', async () => {
+    const { state } = await mountAndRequest()
 
-    vi.advanceTimersByTime(TIMEOUT_MS)
-    await flushPromises()
+    await advance(TIMEOUT_MS)
+    expect(state.value).toBe('error')
+    const count = vi.mocked(fetchPdfStatus).mock.calls.length
+
+    await advance(TIMEOUT_MS)
+    expect(fetchPdfStatus).toHaveBeenCalledTimes(count)
+  })
+
+  it('保存の応答が返らないままでも、60秒で error になる', async () => {
+    save.mockReturnValue(new Promise(() => {}))
+    const { state } = await mountAndRequest()
+
+    await advance(TIMEOUT_MS)
+
     expect(state.value).toBe('error')
   })
 
-  // ─── 異常系 ─────────────────────────────────────
+  // ─── 失敗 ─────────────────────────────────────────────────────
 
-  it('リトライできない失敗（4xx）は1回で error になる', async () => {
-    const fetchSpy = vi
-      .spyOn(apiUtils, 'fetchPdfStatus')
-      .mockResolvedValue({ status: 'failed', retryable: false })
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
+  it('生成の失敗は1回で error になる', async () => {
+    vi.mocked(fetchPdfStatus).mockResolvedValue('failed')
+    const { state } = await mountAndRequest()
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(state.value).toBe('error')
   })
 
-  it('リトライできる失敗（5xx）は MAX_RETRYABLE_FAILURES 回まで続ける', async () => {
-    const fetchSpy = vi
-      .spyOn(apiUtils, 'fetchPdfStatus')
-      .mockResolvedValue({ status: 'failed', retryable: true })
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
+  it('一時的な不調は、3回続いたら error になる', async () => {
+    vi.mocked(fetchPdfStatus).mockResolvedValue('unavailable')
+    const { state } = await mountAndRequest()
+
+    await advance(FAST_INTERVAL_MS)
     expect(state.value).toBe('generating')
 
-    await advanceToNextPoll()
-    expect(state.value).toBe('generating')
-
-    await advanceToNextPoll()
-    expect(fetchSpy).toHaveBeenCalledTimes(MAX_RETRYABLE_FAILURES)
+    await advance(FAST_INTERVAL_MS)
     expect(state.value).toBe('error')
   })
 
-  it('成功を挟むと失敗の回数は数え直される', async () => {
-    const fetchSpy = vi
-      .spyOn(apiUtils, 'fetchPdfStatus')
-      .mockResolvedValue({ status: 'failed', retryable: true })
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
-    await advanceToNextPoll()
-    expect(state.value).toBe('generating')
+  it('一時的な不調の回数は、続かなければ数え直す', async () => {
+    vi.mocked(fetchPdfStatus)
+      .mockResolvedValueOnce('unavailable')
+      .mockResolvedValueOnce('unavailable')
+      .mockResolvedValueOnce('generating')
+      .mockResolvedValueOnce('unavailable')
+      .mockResolvedValueOnce('unavailable')
+      .mockResolvedValue('ready')
+    const { state } = await mountAndRequest()
 
-    fetchSpy.mockResolvedValueOnce({ status: 'generating' })
-    await advanceToNextPoll()
-    expect(state.value).toBe('generating')
+    await advance(FAST_INTERVAL_MS * 5)
 
-    await advanceToNextPoll()
-    await advanceToNextPoll()
-    expect(state.value).toBe('generating')
-
-    await advanceToNextPoll()
-    expect(state.value).toBe('error')
+    expect(state.value).toBe('ready')
   })
 
-  it('fetchPdfStatus が想定外の例外を投げた場合は error になる', async () => {
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockRejectedValue(new Error('network error'))
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
+  it('失敗の後に頼むと、保存からやり直し、進み具合も 0 に戻る', async () => {
+    const { state, progress, request } = await mountAndRequest()
+    await advance(TIMEOUT_MS)
     expect(state.value).toBe('error')
+
+    void request()
+    await advance(0)
+
+    expect(state.value).toBe('generating')
+    expect(progress.value).toBe(0)
+    expect(save).toHaveBeenCalledTimes(2)
   })
 
-  it('id変更後にfetchPdfStatusの結果が返っても無視される', async () => {
-    const pendingResolvers: Array<(value: { status: 'ready'; downloadUrl: string }) => void> = []
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          pendingResolvers.push(resolve)
-        }),
+  // ─── 遅れて返った応答 ─────────────────────────────────────────
+
+  it('打ち切った後に返った応答では、ダウンロードを始めない', async () => {
+    let resolveStatus!: (status: 'ready') => void
+    vi.mocked(fetchPdfStatus).mockReturnValue(
+      new Promise((resolve) => {
+        resolveStatus = resolve
+      }),
     )
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
-    expect(state.value).toBe('generating')
+    const { state } = await mountAndRequest()
+    await advance(TIMEOUT_MS)
 
-    sheetId.value = 'sheet-2'
-    pendingResolvers[0]!({ status: 'ready', downloadUrl: 'https://example.com/old.pdf' })
-    await flushPromises()
+    resolveStatus('ready')
+    await advance(0)
 
-    expect(state.value).toBe('generating')
+    expect(state.value).toBe('error')
+    expect(onReady).not.toHaveBeenCalled()
   })
 
-  it('id変更中にfetchPdfStatusが例外を投げても無視される', async () => {
-    const pendingRejects: Array<(reason: unknown) => void> = []
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockImplementation(
-      () =>
-        new Promise((_, reject) => {
-          pendingRejects.push(reject)
-        }),
+  it('保存を待つ間にページを離れたら、状態を確かめない', async () => {
+    let resolveSave!: (sheet: typeof SHEET) => void
+    save.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve
+      }),
     )
-    const sheetId = ref<string | null>('sheet-1')
-    const { state } = mountPdfStatus(sheetId)
-    await flushPromises()
+    const { unmount } = await mountAndRequest()
 
-    sheetId.value = 'sheet-2'
-    pendingRejects[0]!(new Error('network error'))
-    await flushPromises()
+    unmount()
+    resolveSave(SHEET)
+    await advance(FAST_INTERVAL_MS)
 
-    expect(state.value).toBe('generating')
+    expect(fetchPdfStatus).not.toHaveBeenCalled()
   })
 
-  it('idが変わると新しいidでポーリングし直し、古い予約は実行されない', async () => {
-    const fetchSpy = vi
-      .spyOn(apiUtils, 'fetchPdfStatus')
-      .mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    mountPdfStatus(sheetId)
-    await flushPromises()
-    expect(fetchSpy).toHaveBeenCalledWith('sheet-1')
+  it('ページを離れたら、状態の確認も時間の計測も止まる', async () => {
+    const { unmount } = await mountAndRequest()
 
-    fetchSpy.mockClear()
-    sheetId.value = 'sheet-2'
-    await flushPromises()
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(fetchSpy).toHaveBeenCalledWith('sheet-2')
+    unmount()
 
-    // 古い予約が残っていれば sheet-1 への問い合わせが増える
-    fetchSpy.mockClear()
-    await advanceToNextPoll()
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(fetchSpy).toHaveBeenCalledWith('sheet-2')
-  })
-
-  // ─── アンマウント時の後片付け ────────────────────
-
-  it('アンマウントするとポーリングが止まる', async () => {
-    const fetchSpy = vi
-      .spyOn(apiUtils, 'fetchPdfStatus')
-      .mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    const { wrapper } = mountPdfStatus(sheetId)
-    await flushPromises()
-    expect(fetchSpy).toHaveBeenCalledTimes(1)
-
-    wrapper.unmount()
-    fetchSpy.mockClear()
-
-    vi.advanceTimersByTime(FAST_INTERVAL_MS * 3)
-    await flushPromises()
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
-
-  it('アンマウントすると進捗の更新も止まる', async () => {
-    vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-    const sheetId = ref<string | null>('sheet-1')
-    const { wrapper, progress } = mountPdfStatus(sheetId)
-    vi.advanceTimersByTime(SLOW_THRESHOLD_MS / 4)
-    await flushPromises()
-    const progressBeforeUnmount = progress.value
-    expect(progressBeforeUnmount).toBeGreaterThan(0)
-
-    wrapper.unmount()
-
-    vi.advanceTimersByTime(SLOW_THRESHOLD_MS / 2)
-    await flushPromises()
-    expect(progress.value).toBe(progressBeforeUnmount)
-  })
-
-  // ─── request ──────────────────────────────────────
-
-  describe('request', () => {
-    it('request を呼ぶまではポーリングしない', async () => {
-      const fetchSpy = vi
-        .spyOn(apiUtils, 'fetchPdfStatus')
-        .mockResolvedValue({ status: 'generating' })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state } = mountPdfStatus(sheetId, { requested: false })
-
-      vi.advanceTimersByTime(TIMEOUT_MS)
-      await flushPromises()
-
-      expect(fetchSpy).not.toHaveBeenCalled()
-      expect(state.value).toBe('waiting')
-    })
-
-    it('request 前に sheetId が設定されてもポーリングしない', async () => {
-      const fetchSpy = vi
-        .spyOn(apiUtils, 'fetchPdfStatus')
-        .mockResolvedValue({ status: 'generating' })
-      const sheetId = ref<string | null>(null)
-      const { state } = mountPdfStatus(sheetId, { requested: false })
-
-      sheetId.value = 'sheet-1'
-      await advanceToNextPoll()
-
-      expect(fetchSpy).not.toHaveBeenCalled()
-      expect(state.value).toBe('waiting')
-    })
-
-    it('sheetId が null に戻ると、再び request を呼ぶまでポーリングしない', async () => {
-      const fetchSpy = vi
-        .spyOn(apiUtils, 'fetchPdfStatus')
-        .mockResolvedValue({ status: 'generating' })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state } = mountPdfStatus(sheetId)
-
-      sheetId.value = null
-      await flushPromises()
-      sheetId.value = 'sheet-2'
-      await flushPromises()
-      fetchSpy.mockClear()
-      await advanceToNextPoll()
-
-      expect(fetchSpy).not.toHaveBeenCalled()
-      expect(state.value).toBe('waiting')
-    })
-
-    it('進行中に request を呼んでも最初からやり直さない', async () => {
-      vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-      const sheetId = ref<string | null>('sheet-1')
-      const { progress, request } = mountPdfStatus(sheetId)
-      vi.advanceTimersByTime(SLOW_THRESHOLD_MS / 2)
-      await flushPromises()
-      const progressBeforeStart = progress.value
-
-      request()
-
-      expect(progress.value).toBe(progressBeforeStart)
-    })
-
-    it('error の時に request を呼んでも error のまま', async () => {
-      vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'failed', retryable: false })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state, request } = mountPdfStatus(sheetId)
-      await flushPromises()
-      expect(state.value).toBe('error')
-
-      request()
-
-      expect(state.value).toBe('error')
-    })
-
-    it('ready の時に request を呼ぶとダウンロードURLを取り直す', async () => {
-      const fetchSpy = vi
-        .spyOn(apiUtils, 'fetchPdfStatus')
-        .mockResolvedValue({ status: 'ready', downloadUrl: 'https://example.com/first.pdf' })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state, downloadUrl, request } = mountPdfStatus(sheetId)
-      await flushPromises()
-      expect(downloadUrl.value).toBe('https://example.com/first.pdf')
-      fetchSpy.mockResolvedValue({ status: 'ready', downloadUrl: 'https://example.com/second.pdf' })
-
-      request()
-      await flushPromises()
-
-      expect(state.value).toBe('ready')
-      expect(downloadUrl.value).toBe('https://example.com/second.pdf')
-    })
-
-    it('ready の時に PDF が無くなっていた場合は error になる', async () => {
-      const fetchSpy = vi
-        .spyOn(apiUtils, 'fetchPdfStatus')
-        .mockResolvedValue({ status: 'ready', downloadUrl: 'https://example.com/first.pdf' })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state, request } = mountPdfStatus(sheetId)
-      await flushPromises()
-      fetchSpy.mockResolvedValue({ status: 'generating' })
-
-      request()
-      await flushPromises()
-
-      expect(state.value).toBe('error')
-    })
-  })
-
-  // ─── retry ──────────────────────────────────────
-
-  describe('retry', () => {
-    it('sheetId が null の場合は何もしない', async () => {
-      const regenerateSpy = vi.spyOn(apiUtils, 'regeneratePdf')
-      const sheetId = ref<string | null>(null)
-      const { retry, state } = mountPdfStatus(sheetId)
-
-      await retry()
-
-      expect(regenerateSpy).not.toHaveBeenCalled()
-      expect(state.value).toBe('waiting')
-    })
-
-    it('regenerate 成功時はポーリングを最初からやり直す', async () => {
-      const fetchSpy = vi
-        .spyOn(apiUtils, 'fetchPdfStatus')
-        .mockResolvedValue({ status: 'generating' })
-      vi.spyOn(apiUtils, 'regeneratePdf').mockResolvedValue({ status: 'accepted' })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state, progress, retry } = mountPdfStatus(sheetId)
-      await flushPromises()
-      fetchSpy.mockClear()
-
-      await retry()
-
-      expect(state.value).toBe('generating')
-      expect(progress.value).toBe(0)
-      expect(apiUtils.regeneratePdf).toHaveBeenCalledWith('sheet-1')
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-    })
-
-    it('リトライできない失敗（4xx）は1回で error になる', async () => {
-      vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-      const regenerateSpy = vi
-        .spyOn(apiUtils, 'regeneratePdf')
-        .mockResolvedValue({ status: 'failed', retryable: false })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state, retry } = mountPdfStatus(sheetId)
-      await flushPromises()
-
-      await retry()
-
-      expect(regenerateSpy).toHaveBeenCalledTimes(1)
-      expect(state.value).toBe('error')
-    })
-
-    it('リトライできる失敗（5xx）は MAX_RETRYABLE_FAILURES 回まで送り直す', async () => {
-      vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-      const regenerateSpy = vi
-        .spyOn(apiUtils, 'regeneratePdf')
-        .mockResolvedValue({ status: 'failed', retryable: true })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state, retry } = mountPdfStatus(sheetId)
-      await flushPromises()
-
-      const retryPromise = retry()
-      await flushPromises()
-      expect(regenerateSpy).toHaveBeenCalledTimes(1)
-
-      await advanceToNextPoll()
-      expect(regenerateSpy).toHaveBeenCalledTimes(2)
-
-      await advanceToNextPoll()
-      await retryPromise
-
-      expect(regenerateSpy).toHaveBeenCalledTimes(MAX_RETRYABLE_FAILURES)
-      expect(state.value).toBe('error')
-    })
-
-    it('送り直して成功すればポーリングを開始する', async () => {
-      const fetchSpy = vi
-        .spyOn(apiUtils, 'fetchPdfStatus')
-        .mockResolvedValue({ status: 'generating' })
-      vi.spyOn(apiUtils, 'regeneratePdf')
-        .mockResolvedValueOnce({ status: 'failed', retryable: true })
-        .mockResolvedValue({ status: 'accepted' })
-      const sheetId = ref<string | null>('sheet-1')
-      const { state, retry } = mountPdfStatus(sheetId)
-      await flushPromises()
-      fetchSpy.mockClear()
-
-      const retryPromise = retry()
-      await flushPromises()
-      await advanceToNextPoll()
-      await retryPromise
-
-      expect(state.value).toBe('generating')
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
-    })
-
-    it('regeneratePdf が想定外の例外を投げた場合は error になる', async () => {
-      vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-      vi.spyOn(apiUtils, 'regeneratePdf').mockRejectedValue(new Error('network error'))
-      const sheetId = ref<string | null>('sheet-1')
-      const { retry, state } = mountPdfStatus(sheetId)
-      await flushPromises()
-
-      await retry()
-      expect(state.value).toBe('error')
-    })
-
-    it('regenerate待機中にidが変わるとポーリングを再開しない', async () => {
-      vi.spyOn(apiUtils, 'fetchPdfStatus').mockImplementation((id: string) =>
-        Promise.resolve(
-          id === 'sheet-1'
-            ? { status: 'ready', downloadUrl: 'https://example.com/x.pdf' }
-            : { status: 'generating' },
-        ),
-      )
-      let resolveRegenerate!: (value: apiUtils.RegenerateResult) => void
-      vi.spyOn(apiUtils, 'regeneratePdf').mockReturnValue(
-        new Promise((resolve) => {
-          resolveRegenerate = resolve
-        }),
-      )
-      const sheetId = ref<string | null>('sheet-1')
-      const { retry, state } = mountPdfStatus(sheetId)
-      await flushPromises()
-
-      const retryPromise = retry()
-      sheetId.value = 'sheet-2'
-      resolveRegenerate({ status: 'accepted' })
-      await retryPromise
-      await flushPromises()
-
-      expect(state.value).toBe('generating')
-    })
-
-    it('regenerate待機中にidが変わり例外が発生しても無視される', async () => {
-      let rejectRegenerate!: (reason: Error) => void
-      vi.spyOn(apiUtils, 'fetchPdfStatus').mockResolvedValue({ status: 'generating' })
-      vi.spyOn(apiUtils, 'regeneratePdf').mockReturnValue(
-        new Promise((_, reject) => {
-          rejectRegenerate = reject
-        }),
-      )
-      const sheetId = ref<string | null>('sheet-1')
-      const { retry, state } = mountPdfStatus(sheetId)
-      await flushPromises()
-
-      const retryPromise = retry()
-      sheetId.value = 'sheet-2'
-      rejectRegenerate(new Error('network error'))
-      await retryPromise
-
-      expect(state.value).toBe('generating')
-    })
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

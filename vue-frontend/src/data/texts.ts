@@ -6,6 +6,9 @@ export const createTexts = (scale: string) =>
   ({
     common: {
       backToTop: 'トップへ戻る',
+      saving: '保存中...',
+      saveFailed: '保存に失敗しました',
+      downloaded: 'ダウンロード完了',
     },
     header: {
       /** 定義の読み込みに失敗したときに出すアプリ名 */
@@ -50,6 +53,56 @@ export const createTexts = (scale: string) =>
     validationAlert: {
       title: '入力エラー',
       count: (count: number) => `（${count}件）`,
+    },
+    result: {
+      loading: 'データを読み込んでいます',
+      /** 名前を入力する前に、見出しに出す名前 */
+      guestName: 'Guest',
+      value: (value: number, levelCount: number) => `(${value}/${levelCount})`,
+      edit: '修正する',
+      startOwn: '自分もアンケートに答える',
+      expired: {
+        title: 'リンクの有効期限が切れています',
+        message: (days: number) => `共有リンクの有効期限（${days}日間）が切れています。`,
+      },
+      notFound: {
+        title: 'リンクが見つかりません',
+        message: 'お探しのアンケートは存在しないか、削除された可能性があります。',
+      },
+    },
+    nameHeading: {
+      placeholder: '名前を入力',
+      label: (maxLength: number) => `名前（${maxLength}文字まで）`,
+      edit: '名前を編集する',
+    },
+    shareMenu: {
+      open: '結果を印刷/共有',
+      nameRequiredHint: '名前を入力すると、印刷・共有機能が利用できます',
+      print: '印刷する',
+      csv: 'CSVとして保存',
+      url: 'URL共有',
+    },
+    shareUrlDialog: {
+      title: 'URL共有',
+      url: '共有URL',
+      copy: 'コピー',
+      copied: 'コピー完了',
+      copyFailed: 'コピーできませんでした。URLを選択してコピーしてください。',
+      close: '閉じる',
+    },
+    pdfButton: {
+      save: 'PDFとして保存',
+      generating: 'PDFを準備中...',
+      slow: 'PDF処理に時間がかかっています...',
+      failed: 'PDF生成に失敗（再試行）',
+      progress: 'PDFの生成状況',
+    },
+    returnMenu: {
+      keep: 'そのまま戻る',
+      restart: '最初からやり直す',
+      confirmTitle: '最初からやり直しますか？',
+      confirmMessage: '名前と回答がすべて消えます。',
+      cancel: 'キャンセル',
     },
   }) as const
 

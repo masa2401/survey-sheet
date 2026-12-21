@@ -6,11 +6,12 @@ import {
 } from 'vue-router'
 
 import { useAnswerStore } from '@/stores/useAnswerStore'
-import { ROUTES } from '@/utils/constants'
 import { getDefinition } from '@/utils/definition'
-import { getIdFromQuery, getSurveyStateFromQuery } from '@/utils/shareUtils'
+import { getIdFromQuery } from '@/utils/shareUtils'
 import { wasReset } from '@/utils/versionCheck'
 import TopPage from '@/views/TopPage.vue'
+
+import { ROUTES } from './routes'
 
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
@@ -48,8 +49,7 @@ const router = createRouter({
 })
 
 // ─── ナビゲーションガードの設定 ──────────────────────────────────────────
-const isSharedView = (to: RouteLocationNormalized): boolean =>
-  Boolean(getIdFromQuery(to.query) || getSurveyStateFromQuery(to.query))
+const isSharedView = (to: RouteLocationNormalized): boolean => Boolean(getIdFromQuery(to.query))
 
 // 読み込みに失敗したときは、どの URL でも失敗の画面を出すので、どのガードも URL を変えない
 
@@ -78,6 +78,7 @@ export const visibleGroupsGuard: NavigationGuard = (to, _from, next) => {
   next()
 }
 
+/** 結果ページは、評価まで済んだ項目が1つも無ければ TOP へ移す */
 export const requiresAnswersGuard: NavigationGuard = (to, _from, next) => {
   if (!getDefinition()) {
     next()
@@ -88,8 +89,8 @@ export const requiresAnswersGuard: NavigationGuard = (to, _from, next) => {
       next()
       return
     }
-    const store = useAnswerStore()
-    if (!store.hasAnswers) {
+    const { checkedItems } = useAnswerStore()
+    if (!Object.values(checkedItems).some((value) => value !== null)) {
       next(ROUTES.TOP)
       return
     }

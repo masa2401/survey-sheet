@@ -90,6 +90,7 @@ export const useAnswerStore = defineStore(
       version,
       idempotencyKey,
       hasAnswers,
+      renewIdempotencyKey,
       setUserName,
       setGroupSelected,
       setItemChecked,
