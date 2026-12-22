@@ -1,15 +1,16 @@
 # 引き継ぎ
 
-最終更新：2026-12-21
+最終更新：2026-12-22
 
 ## 現在地
 
+- 今回の作業のゴールは、Spring Boot 版を OSS として配布するところまで。段階1〜4は終わり、#6 で `main` にマージ済み。今は段階5
 - 段階2（設問の定義の形と、JSON Schema の作成）は完了し、`main` にマージ済み（#3）
   - スキーマは `schema/`、スキルシートのサンプルは `surveys/skill-sheet/` にある
   - VS Code でのスキーマのキーワードの効き方も確認済み
 - 段階3と4の、API の形とデータの持ち方に関わる検討は、ひととおり終わった
 - 役割分担の方針（フロントは表示と状態の管理だけ。`ROADMAP.md` の「役割分担」）が決まった
-- 定義の API（`GET /api/survey`）を、Spring Boot 版で作った（作業ブランチ）
+- 定義の API（`GET /api/survey`）を、Spring Boot 版で作った
   - 起動時の読み込み・検証・番号・バージョン・表示設定の既定値と、間違いがあれば起動を止める処理
   - 処理は `service/definition/` の普通のクラス、Spring とつなぐのは `DefinitionService`、エラーの表示は `StartupFailureAnalyzer`
   - アイコン：`IconService`（アイコンの名前から URL を作り、SVG を読む）、`IconController`（`GET /api/icons/{style}/{fileName}`）。定義の API は、アイコンの URL を `icons`（`app`・`groups`）で返す
@@ -17,7 +18,7 @@
     - 名前の一覧は `schema/icons.schema.json`。`font-awesome.version` を上げるときは一覧も直す（`IconSchemaTest` が一致を確かめる）
   - `schema/` は `pom.xml` のリソースでクラスパスに取り込み、開発の compose は `schema/`・`surveys/` をマウントする
   - 本番の `Dockerfile` のビルドの `context` は、リポジトリ直下（`deploy.yml` も同じ）
-- シートの API（土台・CSV・PDF の単位）を、Spring Boot 版で作り終えた（作業ブランチ）
+- シートの API（土台・CSV・PDF の単位）を、Spring Boot 版で作り終えた
   - 入口は `SheetController`、保存・照合・期限の確認は `SheetService`、定義との照合と文言つきの回答の組み立ては `service/sheet/AnswerAssembler`（普通のクラス）
   - 同時に届いた同じ冪等キーは、`SheetRepository.insertIfAbsent`（`ON CONFLICT DO NOTHING`）で1行にまとめる
   - 共有・描画役が開く・ダウンロードの URL は `SheetUrls`（すべて `PUBLIC_URL` と `PDF_PAGE_URL` から作る）、本文の上限は `config/RequestBodyLimitFilter`、エラーの応答は `GlobalExceptionHandler`
@@ -55,13 +56,13 @@
   - 単体テストの定義は `src/testing/definition.ts`（`testDefinition`）、文言つきの回答は `src/testing/sheet.ts`（`testSheetGroups`）
   - フロントの単体テストは、すべて通ることを確認済み（295件）
   - 開発の compose と Playwright で、TOP から結果ページまでの流れ、CSV・URL 共有・PDF、名前の固定、共有ビュー、期限切れ、409 と 422、組み立ての失敗を確かめた
-    - URL のコピーは、Chromium と WebKit（`localhost` と HTTP の LAN アドレス）、Firefox（HTTP の LAN アドレス）で確かめた。実際の Safari と iPhone では、まだ確かめていない
+    - URL のコピーは、Chromium と WebKit（`localhost` と HTTP の LAN アドレス）、Firefox（HTTP の LAN アドレス）で確かめた。実際の Safari では、まだ確かめていない。iPhone は確かめる端末が無い
     - PDF は、ライトモードで描かれ、グループのアイコンも出る。49項目に回答したシートで、約 0.6MB
   - e2e（`vue-frontend/e2e/`）は、API をモックで代替する。モックは `mocks.ts`、テスト用の回答は `testData.ts`（`buildAnswer`）
     - 定義・アイコン・組み立ての API のモックは、`fixture.ts` が全テストに当てる。保存・PDF・共有リンクのモックは、使うテストで当てる
     - モックしていない `/api` は、通信エラーになる
     - ファイルの保存は、`download` イベントではなく、ファイルの URL への要求で確かめる（WebKit は、モックした応答をダウンロードとして扱わない）
-    - Chromium・Firefox・WebKit で、すべて通ることを確認済み（41件。クリップボードの中身を読む1件は Chromium だけ）。GitHub Actions では、まだ動かしていない
+    - Chromium・Firefox・WebKit で、すべて通ることを確認済み（41件。クリップボードの中身を読む1件は Chromium だけ）。`main` の CI でも、Chromium・Firefox・WebKit とも通る（PR では Chromium だけが動く）
   - 型チェックのエラーは0件
 - まだ動かないもの
   - `capture/`（README 用の動画の撮影）。型と `data-slot` は合わせたが、操作の手順が古い
@@ -77,7 +78,6 @@
   - CSV と PDF のファイル名（表示設定の `fileName` を共用、`Content-Disposition` の形、使えない文字の置き換え）、CSV の BOM、時間帯（`TZ`）
   - 名前の上限は管理者が設定する。管理者に渡す設定ファイルは `config.json`
   - 定義ファイルの検証とエラーの一覧の形
-  - 共用するテスト用の定義の形
   - 配信は同一デプロイだけ。公開デプロイは、とりあえず考えない
 - `deploy.yml` は手動実行のみ。本番のデプロイ先は未設定
 - `main` はブランチ保護済み（PR 必須、必須チェックは `ci-result`）
@@ -85,35 +85,57 @@
 
 ## 進め方
 
-- 改修のコードは、すべて終わってから `main` に取り込む。途中の区切りで CI を通す必要はない
-- API の仕様を先に確定させる。手戻りが少なければ、作業の順番は問わない
-- フロントの改修は、画面の流れで4つの単位に分ける
-  1. 土台（済み）：定義の読み込み、タブの名前と読み込み中の表示、失敗の画面、ファイルの改名
-  2. 回答（済み）：見直しで無くしたもののバックエンドの削除、アイコン、ストアの形、TOP、回答ページ、入力の検証、ルーターのガード
-  3. 結果と共有（済み）：組み立ての API での表示、保存と名前の固定、URL 共有・CSV・PDF の新しい API、共有ビュー、クエリ方式の削除、名前の先頭の文字の確認の削除、409 の戻し方、最初からやり直すボタン
-  4. e2e（済み）：モックとロケーター
+- 段階5を進めている。作業の分け方と順番は、これから決める（「段階5で確かめること」の1）
 
-## 完成形のイメージ（段階4を終えた時点）
+## 完成形のイメージ（段階5を終えた時点）
 
-- バックエンドは起動時に `SURVEY_DIR` の `survey.json` と `display.json` を読んで検証し、番号を振り、バージョンを計算し、表示設定に既定値を当てて、メモリに持つ（済み）
-- 定義の API は、メモリに持った内容と、名前の上限と、アイコンの URL を返す（済み）
-- フロントは `main.ts` で定義の API を読み、バージョンを確かめてから、ルーターを使い始めてマウントする（済み）
-- 回答の状態は、選んだグループと、チェックした項目と評価と、冪等キーだけを持つ（済み）
-- 回答ページは、設問のデータを並べ、各項目のチェックと評価をストアから読む。設問の部品（`QuestionSection.vue`）は、ストアを直接書き換える（済み）
-- 自分の結果ページは、組み立ての API の応答を表示する。名前を確定しても保存しない（済み）
-- URL 共有・PDF・CSV を押すと、冪等キーつきで保存してから、それぞれの操作を行う。保存した時点で名前を固定する（済み）
-- 共有ビューと PDF は、保存したシートをそのまま表示する（済み）
-- CSV と PDF は、バックエンドが保存したシートから作る（済み）
+- 管理者から見た流れ
+  1. リリースごとに、設定ファイル一式（`compose.yaml`・`.env.example`・`config.json`・`schema/`・`surveys/` のサンプル2種類）を受け取る。アプリのイメージは、compose がコンテナのレジストリから取ってくる
+  2. 導入手順書（`README.md`）を読み、`surveys/` のサンプルを複製して `survey.json` と `display.json` を書く。エディタで、スキーマの候補とエラーの波線が出る
+  3. `.env.example` を `.env` に複製して `PUBLIC_URL` などを書く。名前の文字数の上限とシートの期限の日数は、`config.json` で変える
+  4. 検証コマンドで定義ファイルを確かめる。起動時と同じ形のエラーの一覧が出る
+  5. `docker compose up` で、アプリ・DB・Gotenberg が起動する。必要なメモリの目安は、導入手順書にある
+  6. ブラウザで `PUBLIC_URL` を開いて使う。HTTPS にするときは、前にプロキシを置く（導入手順書で説明する）
+  7. 設問を変えるときは、定義を直し、検証コマンドで確かめてから再起動する
+  8. 新しいリリースに上げるときは、イメージのバージョンと設定ファイル一式を差し替えて起動する。DB は、起動時に Flyway が移す
+- 利用者から見たこと：画面と操作は今と同じ。フッターの GitHub のリンクは、このリポジトリを指す
+- 配布物
+  - アプリのイメージ：Spring Boot の JAR と、画面（Vue のビルド結果）を1つに入れる。バックエンドが、画面と API を同じポート（8080）で配信する
+  - 配布用の compose：app・db・gotenberg の3つ。外に公開するポートは app だけ。Gotenberg は、compose の中の `http://app:8080` の結果ページを開いて PDF にする
+  - compose のメモリの上限と、`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE` の既定値は、Gotenberg のメモリの使い方を測ってから決める
+  - リリースのたびに、イメージをレジストリに公開し、組になる設定ファイル一式を配る
+  - ライセンスのファイルを置き、同梱するもの（Font Awesome など）のライセンスの表示もそろえる
+  - `README.md` を、導入手順書に書き換える
+    - スキーマの解説も書く（`additionalProperties` で書き間違いを検出していること、グループの合計10件・項目の総数500件の上限など）
+    - 今の `README.md` には、移行前のアプリの構成（AWS Lambda での PDF 生成など）の図と説明が残っている
+  - サンプル定義は、スキルシートと、もう1つのテーマの2種類
+  - 開発用の `docker-compose.yml`（Vite の開発サーバを使う形）は、今のまま残す
+- やらないこと：Go への置き換え、公開デプロイ
 
-## 次の作業の候補
+## 段階5で確かめること
 
-- 作業ブランチの `main` への取り込み
-- 段階5（配布用の整備）
+依頼者が決めるもの（この順で確かめる）
 
-## 段階5以降で行うこと
+1. 作業の分け方と順番
+2. 英語版を今回の配布に含めるか（`DECISIONS.md`「画面の言語」には、英語版は配布の段階で別の版として配布するとある）
+3. ライセンス
+4. 配り方：イメージを置くレジストリ、設定ファイル一式の渡し方、バージョンの付け方
+   - 案：リリースごとに、イメージのバージョンと設定ファイル一式を組にして配る
+5. `config.json` から環境変数へ渡す仕組み
+6. DB の接続の設定（ユーザー名・パスワード）を、管理者が `.env` で変えられるようにするか（今は `application.properties` に固定の既定値がある）
+7. 検証コマンドの呼び方
+8. 2つ目のサンプル定義のテーマ
+   - `selectableGroups` が0件の構成にすると、看板の例も示せる
+   - 候補：研修・イベントの満足度（参加したセッションをチェックする）、社内ツールの利用状況、店舗・サービスの評価
+9. compose のメモリの上限と、`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE` の既定値（今は仮に、Gotenberg のメモリの上限 1G、2 と 10）。Gotenberg のメモリの使い方を測ってから決める
+10. 導入手順書に README 用の動画を載せるか
+    - 載せる場合は、`capture/` の操作の手順（名前の欄・評価・PDF のボタンの文言と流れ）と、撮影先の URL（`playwright.capture.config.ts`。今は旧アプリの本番）を直す
+11. `deploy.yml`（Railway への公開デプロイの名残）の扱い
 
-- `TheFooter.vue` の GitHub のリンク先（旧リポジトリ `FullStack-CreateSkillSheet`）を差し替える（段階5）
-- `config.json` から環境変数へ渡す仕組み（段階5で決めてもよい）
+Claude が決めるもの
+
+- 画面のビルド結果を、JAR に入れるか、イメージのフォルダに置くか
+- 設定ファイル一式を、リポジトリの中のどこに置くか（4の答えによっては、依頼者に確かめる）
 
 ## 変えない名前
 
@@ -126,34 +148,15 @@
 
 - フロントの60秒の打ち切りは、`/status` が failed を返すようになっても、受け皿として残す
 - PDF のサイズ（49項目で約 0.6MB）が、DB の容量に対して問題ないか
-- Gotenberg のメモリの使い方を測り、`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE` の既定値（仮に 2 と 10）と、compose のメモリの上限（仮に 1G）を決める
 - Gotenberg が通信の終わりを待つか（`skipNetworkIdleEvent` の既定）
-
-## 未着手の整理
-
-- `README.md` を、利用者向けの導入手順書に書き換える（時期は未定）
-  - スキーマの解説もここに書く（`additionalProperties` で書き間違いを検出していること、グループの合計10件・項目の総数500件の上限など）
-  - 今の `README.md` には、移行前のアプリの構成（AWS Lambda での PDF 生成など）の図と説明が残っている
-- `capture/` の操作の手順（名前の欄・評価・PDF のボタンの文言と流れ）と、撮影先の URL（`playwright.capture.config.ts`。今は旧アプリの本番）を、`README.md` の書き直しのときに直す
 
 ## 未決事項
 
-- 共用するテスト用の定義（`testdata/`）を作るときに決めること
-  - 期待するエラーの書き方、正常系の期待する結果に含めるもの、境界のケースの範囲
-  - 案：スキーマのファイルも共用する。規則を1つずつすべて試す（`alwaysShownGroups` 0件・`selectableGroups` 1件の形も入れる）
-  - 両方の間違いがある定義では、期待するエラーはスキーマの分だけになる（コードの規則は、スキーマの違反が0件のときだけ確かめるため）
-  - フロントのテスト用の定義（`src/testing/definition.ts`）と、バックエンドの応答を突き合わせるかも、このときに考える
 - CI でスキーマを Ajv の strict モードで読み込むか（CI を検討するときに決める）
   - 使う場合は、`ajv.addKeyword` で `patternErrorMessage` と `errorMessage` を登録する
-- 2つ目のサンプル定義のテーマ（機能の改修が終わってから選ぶ）
-  - `selectableGroups` が0件の構成にすると、看板の例も示せる
-  - 候補：研修・イベントの満足度（参加したセッションをチェックする）、社内ツールの利用状況、店舗・サービスの評価
-- 配布物の組み方（段階5）
-  - 案：リリースごとに、イメージのバージョンと設定ファイル一式を組にして配る
 - 公開デプロイを考えるときに確かめること
   - 本番での `surveys/` の渡し方。今の本番のイメージには `surveys/` が入っていないので、そのままでは起動しない（`SURVEY_DIR` が無いと起動を止める）。候補：イメージに入れる、実行するときにマウントする、両方
   - `deploy.yml` の自動実行を戻すときに、`on:` と、`github.event.workflow_run` を使う `if:` の条件を作り直す。今の `on:` は `workflow_dispatch` だけなので、手動で実行しても `flags` のジョブが飛ばされ、何もデプロイされない
-- ライセンス（開発が進んでから決める）
 - レンタルサーバーで動く PHP 版を作るか
 - `vue-frontend` の TypeScript 6 への移行
   - 上げる場合は `typescript@~6.0.3` と `@vue/tsconfig@^0.9.1` を揃えて上げる
@@ -163,6 +166,7 @@
 ## 依存関係
 
 - `vue-frontend` には moderate の脆弱性が25件残っている。上流の更新を待つ
+  - 25件は、#7 で vite を 7.3.8 に上げる前の件数。上げた後の件数は、まだ確かめていない
   - `minimatch`（<11.0.1）と `glob`（<14.0.2）。どちらも開発用の依存（ESLint 9 系、prettier のプラグイン、`@vue/test-utils`）
 - `@vitest/eslint-plugin` はロックファイル上 1.6.27
   - 1.6.28 は TypeScript 6 以上が前提のため、引数なしの `npm update` は衝突で止まる
