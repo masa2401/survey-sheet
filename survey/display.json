@@ -1,0 +1,30 @@
+{
+  "$schema": "../../schema/display.schema.json",
+  "appName": "スキルシート作成ページ",
+  "appIcon": "fa-solid fa-pen-to-square",
+  "fileName": "{name}様_スキルシート_{date}",
+  "scale": {
+    "name": "習熟度",
+    "levels": [
+      "習得が不十分な状態",
+      "基礎はあるが不安定",
+      "期待どおりにできる",
+      "期待以上の成果を出す",
+      "卓越したレベルで発揮する"
+    ]
+  },
+  "groupIcons": {
+    "common": "fa-solid fa-briefcase",
+    "engineer": "fa-solid fa-desktop",
+    "designer": "fa-solid fa-palette"
+  },
+  "top": {
+    "heading": "該当するカテゴリを選択してください(複数選択可)"
+  },
+  "result": {
+    "heading": "{name} 様のスキルシート"
+  },
+  "csv": {
+    "itemHeading": "スキル・技術要素"
+  }
+}
