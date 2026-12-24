@@ -3,7 +3,7 @@
 設問定義ファイルを差し替えて使う、汎用のアンケートアプリ。
 回答者は項目をチェックして5段階で評価し、結果をシートとして確認・共有する。
 
-方針と段階は `docs/ROADMAP.md`、現在地は `docs/HANDOFF.md` を参照する。
+方針は `docs/ROADMAP.md`、現在地と今後の候補は `docs/HANDOFF.md` を参照する。
 
 ## 構成
 
@@ -105,9 +105,9 @@ Node と Java のバージョンは `.nvmrc` と `.java-version` に従う。
 | ファイル             | 役割                         |
 | -------------------- | ---------------------------- |
 | `README.md`          | 利用者向けの導入手順書       |
-| `docs/ROADMAP.md`    | 方針と段階                   |
+| `docs/ROADMAP.md`    | 方針                         |
 | `docs/DECISIONS.md`  | 決定事項（テーマごと）       |
-| `docs/HANDOFF.md`    | 現在地と残作業               |
+| `docs/HANDOFF.md`    | 現在地・今後の候補・構成     |
 | `.claude/rules/`     | 領域ごとのルール             |
 
 - `docs/` と `.claude/` は引き継ぎ用の文書
