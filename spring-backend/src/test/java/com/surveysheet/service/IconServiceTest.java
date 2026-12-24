@@ -21,7 +21,7 @@ class IconServiceTest {
   private static IconService service(Path dir, String display) throws IOException {
     Files.copy(SAMPLE_SURVEY, dir.resolve("survey.json"));
     Files.writeString(dir.resolve("display.json"), display);
-    return new IconService(new DefinitionService(dir.toString(), "20"));
+    return new IconService(new DefinitionService(dir.toString()));
   }
 
   @Test

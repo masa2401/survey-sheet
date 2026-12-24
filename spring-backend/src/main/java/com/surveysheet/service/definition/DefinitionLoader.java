@@ -1,5 +1,7 @@
 package com.surveysheet.service.definition;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -8,11 +10,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import com.surveysheet.exception.StartupException;
+
 import tools.jackson.databind.JsonNode;
 
 /**
- * survey.json と display.json のバイト列から、定義を作る。
- * 起動時・テストから同じ処理を呼ぶ
+ * survey.json と display.json から、定義を作る。
+ * 起動時・検証コマンド・テストから同じ処理を呼ぶ
  */
 public final class DefinitionLoader {
 
@@ -33,6 +37,35 @@ public final class DefinitionLoader {
     public Invalid {
       errors = List.copyOf(errors);
     }
+  }
+
+  /** SURVEY_DIR のフォルダの定義ファイルを読む。読めないときや間違いがあるときは、起動を止める文で投げる */
+  public Definition loadFrom(String surveyDir) {
+    if (surveyDir.isBlank()) {
+      throw new StartupException("環境変数 SURVEY_DIR が設定されていません。定義ファイルを置いたフォルダを指定してください。");
+    }
+    Path dir = Path.of(surveyDir);
+    if (!Files.isDirectory(dir)) {
+      throw new StartupException("SURVEY_DIR のフォルダが見つかりません（" + surveyDir + "）。");
+    }
+
+    List<String> missing = new ArrayList<>();
+    for (String file : List.of(SURVEY_FILE, DISPLAY_FILE)) {
+      if (!Files.isRegularFile(dir.resolve(file))) {
+        missing.add(file);
+      }
+    }
+    if (!missing.isEmpty()) {
+      throw new StartupException("SURVEY_DIR のフォルダに " + String.join("・", missing) + " がありません（" + surveyDir + "）。");
+    }
+
+    Result result = load(
+        DefinitionFileParser.read(dir.resolve(SURVEY_FILE)),
+        DefinitionFileParser.read(dir.resolve(DISPLAY_FILE)));
+    return switch (result) {
+      case Loaded loaded -> loaded.definition();
+      case Invalid invalid -> throw new StartupException(DefinitionError.report(invalid.errors()));
+    };
   }
 
   public Result load(byte[] surveyBytes, byte[] displayBytes) {

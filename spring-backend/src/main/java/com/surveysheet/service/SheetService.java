@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.surveysheet.config.SheetConfig;
 import com.surveysheet.dto.request.GroupRequest;
 import com.surveysheet.dto.request.SaveSheetRequest;
 import com.surveysheet.entity.Sheet;
@@ -19,7 +19,6 @@ import com.surveysheet.exception.IdempotencyKeyConflictException;
 import com.surveysheet.exception.InvalidRequestException;
 import com.surveysheet.exception.SheetExpiredException;
 import com.surveysheet.exception.SheetNotFoundException;
-import com.surveysheet.exception.StartupException;
 import com.surveysheet.exception.VersionMismatchException;
 import com.surveysheet.repository.SheetRepository;
 import com.surveysheet.service.definition.Definition;
@@ -27,7 +26,6 @@ import com.surveysheet.service.sheet.Answer;
 import com.surveysheet.service.sheet.AnswerAssembler;
 import com.surveysheet.service.sheet.SheetCsv;
 
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -35,21 +33,17 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class SheetService {
 
-  private static final int EXPIRY_DAYS_LIMIT = 365;
-
   private final SheetRepository repository;
   private final DefinitionService definitionService;
+  private final SheetConfig sheetConfig;
   private final JsonMapper jsonMapper;
 
-  @Getter
-  private final int expiryDays;
-
   public SheetService(SheetRepository repository, DefinitionService definitionService,
-      JsonMapper jsonMapper, @Value("${sheet.expiry-days:5}") String expiryDays) {
+      SheetConfig sheetConfig, JsonMapper jsonMapper) {
     this.repository = repository;
     this.definitionService = definitionService;
+    this.sheetConfig = sheetConfig;
     this.jsonMapper = jsonMapper;
-    this.expiryDays = parseExpiryDays(expiryDays);
   }
 
   /** 版を確かめ、定義と照合して文言つきの回答を作る。組み立てと保存で、この1つの処理を使う */
@@ -77,7 +71,7 @@ public class SheetService {
     }
 
     repository.insertIfAbsent(UUID.randomUUID(), key, request.userName(), jsonMapper.writeValueAsString(answer),
-        now, now.plus(Duration.ofDays(expiryDays)));
+        now, now.plus(Duration.ofDays(sheetConfig.getExpiryDays())));
     return sameOrConflict(repository.findByIdempotencyKey(key).orElseThrow(), request.userName(), answer);
   }
 
@@ -87,7 +81,8 @@ public class SheetService {
     Sheet sheet = repository.findById(id)
         .orElseThrow(() -> new SheetNotFoundException("シートが見つかりません（" + id + "）。"));
     if (sheet.isExpiredAt(Instant.now())) {
-      throw new SheetExpiredException("シートの期限が切れています（" + id + "）。", expiryDays);
+      throw new SheetExpiredException("シートの期限が切れています（" + id + "）。",
+          sheetConfig.getExpiryDays());
     }
     return sheet;
   }
@@ -117,21 +112,9 @@ public class SheetService {
   }
 
   private void checkUserName(String userName) {
-    int max = definitionService.getUserNameMaxLength();
+    int max = sheetConfig.getUserNameMaxLength();
     if (userName.length() > max) {
       throw new InvalidRequestException("名前が " + userName.length() + " 文字あります。" + max + " 文字までにしてください。");
     }
-  }
-
-  private static int parseExpiryDays(String value) {
-    try {
-      int parsed = Integer.parseInt(value.trim());
-      if (parsed >= 1 && parsed <= EXPIRY_DAYS_LIMIT) {
-        return parsed;
-      }
-    } catch (NumberFormatException e) {
-      // 下の例外にまとめる
-    }
-    throw new StartupException("SHEET_EXPIRY_DAYS は 1〜" + EXPIRY_DAYS_LIMIT + " の整数にしてください（今の値：" + value + "）。");
   }
 }

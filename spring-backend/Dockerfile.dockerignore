@@ -1,7 +1,15 @@
 # Dockerfile（context はリポジトリ直下）で使うものだけを通す
 *
+!LICENSE
 !spring-backend/.mvn
 !spring-backend/mvnw
 !spring-backend/pom.xml
 !spring-backend/src
 !schema
+!vue-frontend/package.json
+!vue-frontend/package-lock.json
+!vue-frontend/index.html
+!vue-frontend/vite.config.ts
+!vue-frontend/tsconfig.json
+!vue-frontend/public
+!vue-frontend/src

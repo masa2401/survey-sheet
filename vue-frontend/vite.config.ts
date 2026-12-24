@@ -7,6 +7,10 @@ import { configDefaults, defineConfig } from 'vitest/config'
 export default defineConfig({
   base: '/',
   plugins: [vue(), vueDevTools(), tailwindcss()],
+  build: {
+    // 画面に同梱したライブラリの著作権の表示を、ビルド結果に入れる
+    license: { fileName: 'third-party-licenses.md' },
+  },
   server: {
     proxy: {
       '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080',
@@ -22,7 +26,7 @@ export default defineConfig({
     },
     setupFiles: ['./vitest.setup.ts'],
     restoreMocks: true,
-    exclude: [...configDefaults.exclude, '**/e2e/**', '**/capture/**'],
+    exclude: [...configDefaults.exclude, '**/e2e/**'],
     coverage: {
       exclude: [
         ...(configDefaults.coverage?.exclude ?? []),

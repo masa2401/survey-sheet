@@ -8,14 +8,6 @@ on:
   pull_request:
     branches: ['main']
   workflow_dispatch:
-    inputs:
-      deploy_target:
-        description: 'テスト成功後に再デプロイする対象'
-        type: choice
-        default: 'none'
-        options:
-          - none
-          - backend
 
 permissions:
   contents: read
@@ -220,37 +212,6 @@ jobs:
       - name: Run Backend tests (Maven)
         run: mvn test
         working-directory: ./spring-backend
-
-  # deploy.yml は workflow_run で別のワークフローとして起動するため、ジョブの outputs を受け取れない。
-  # 変更検出の結果をファイルに書き出し、アーティファクトとして渡す
-  deploy-flags:
-    needs: changes
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    steps:
-      - name: Save flags to files (push)
-        if: github.event_name == 'push'
-        run: |
-          mkdir -p flags
-          echo "${{ needs.changes.outputs.backend }}" > flags/backend-changed.txt
-
-      - name: Save flags to files (manual)
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          TARGET: ${{ inputs.deploy_target }}
-        run: |
-          backend=false
-          case "$TARGET" in
-            backend) backend=true ;;
-          esac
-          mkdir -p flags
-          echo "$backend" > flags/backend-changed.txt
-
-      - name: Upload flags as artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: deploy-flags
-          path: flags/
 
   ci-result:
     needs: [changes, frontend-test, e2e-test, backend-test]
