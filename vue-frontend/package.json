@@ -1,7 +1,7 @@
 {
-  "name": "CreateSkillSheet",
-  "version": "1.0.2",
+  "name": "survey-sheet",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": "24.X"
@@ -18,10 +18,7 @@
     "type-check": "vue-tsc --noEmit",
     "coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui",
-    "capture": "playwright test --config=playwright.capture.config.ts",
-    "capture:convert": "node capture/convert.mjs",
-    "capture:publish": "node capture/publish.mjs"
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.1.0",

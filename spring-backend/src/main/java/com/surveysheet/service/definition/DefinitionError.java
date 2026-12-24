@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 定義ファイルの間違い1件。場所はファイルの名前を含めず、キーの並びと名前（例：{@code alwaysShownGroups[0].label（共通スキル）}）か、
+ * 定義ファイル・設定ファイルの間違い1件。場所はファイルの名前を含めず、キーの並びと名前（例：{@code alwaysShownGroups[0].label（共通スキル）}）か、
  * 行と列（例：{@code 12行目 5列目}）で示す。ファイル全体の間違いは、場所を空にする
  */
 public record DefinitionError(String file, List<String> locations, String message) {
@@ -35,12 +35,12 @@ public record DefinitionError(String file, List<String> locations, String messag
     return sb.toString();
   }
 
-  /** 起動を止めるときに出す、エラーの一覧の文。場所はすべて「ファイル の 場所」の形にする */
-  public static String report(List<DefinitionError> errors) {
+  /** 起動を止めるときに出す、エラーの一覧の文。場所はすべて「ファイル の 場所」の形にする。kind は見出しに出すファイルの種類 */
+  public static String report(String kind, List<DefinitionError> errors) {
     String body = errors.stream()
         .map(DefinitionError::format)
         .collect(Collectors.joining("\n\n"));
-    return "定義ファイルに " + errors.size() + " 件の間違いがあります。\n\n" + body;
+    return kind + "に " + errors.size() + " 件の間違いがあります。\n\n" + body;
   }
 
   private String format() {

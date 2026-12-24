@@ -15,15 +15,30 @@
 - 設問を差し替えたら、ブラウザに残った入力途中の状態は、名前を含めて使えなくする。保存済みのシートは、期限まで回答したときの文言で表示する
 - 回答そのものを URL に入れるクエリ方式の共有（`#/result?data=`）は削除する
 - Node と Java のバージョンは `.nvmrc` と `.java-version` で指定し、CI も同じファイルを参照する
-- `deploy.yml` は手動実行のみ
 - `README.md` は、利用者が自分の環境に構築するための手順書にする
+  - 1つのファイルにすべて書き、動画と画像は入れない
+
+## リリースとライセンス
+
+- アプリのイメージは GitHub Container Registry（GHCR）に置く。名前は `ghcr.io/<ユーザー名>/survey-sheet`
+- 設定ファイル一式は、GitHub Releases に `survey-sheet.zip` と `survey-sheet.tar.gz` を付けて渡す
+  - 2つの中身は同じで、展開すると `survey-sheet/` フォルダが1つできる
+  - ファイル名にバージョンは入れない。導入手順書には、最新版を指す URL（`…/releases/latest/download/survey-sheet.zip`）を書く
+- 新しいリリースに上げるときは、`compose.yaml` と `schema/` だけを差し替える。`.env`・`config.json`・`surveys/` は残す
+  - ほかに直すものがあれば、リリースの説明に書く
+- リリースのバージョンは、セマンティックバージョニングで `1.0.0` から始める（設問の定義から計算するハッシュの「バージョン」とは別のもの）
+  - 1桁目：管理者が `survey.json`・`display.json`・`config.json`・`.env` を直す必要がある変更
+  - 2桁目：機能の追加
+  - 3桁目：不具合の修正と、依存するライブラリの更新
+  - 配布する `compose.yaml` には、イメージのバージョンを最後の桁まで書く
+- リリースは、`main` のコミットに `v1.0.0` の形のタグを付けてプッシュして始める
+  - GitHub Actions が、イメージの公開・一式の作成・下書きのリリースまで行う。依頼者が下書きを確かめて公開する
+  - イメージを公開する前に、一式を起動して、画面と PDF の生成を確かめる
+- ライセンスは MIT。著作権者の名前は、GitHub のユーザー名にする
 
 ## 画面の言語
 
 - 日本語の固定の文言で実装する
-- 英語版は、配布の段階で別の版として配布する。英語以外の言語は当面対応しない
-- 1つのインスタンスの中で言語を切り替える仕組みは作らない
-- 英語版の文面は、尺度の名前を差し込む文でも、冠詞の要らない言い回しにする
 
 ## 設定ファイルの構成
 
@@ -38,27 +53,38 @@
   - JSON Schema は `schema/`、設問の定義と表示設定は `surveys/<名前>/`（どちらもリポジトリ直下）
   - 1つのアンケートのファイル（`survey.json`・`display.json`）は、1つのフォルダにまとめる
   - 配布物でも同じ位置関係にする。管理者は、サンプルのフォルダを `surveys/` の中に複製して書き始める
-  - バックエンドは、環境変数 `SURVEY_DIR` で指定したフォルダを読む。未設定なら起動を止める
+  - 使うアンケートのフォルダは、管理者が `.env` の `SURVEY_DIR` に、設定ファイル一式から見たパス（例：`./surveys/my-survey`）で書く。compose がそのフォルダをコンテナに渡し、アプリはコンテナの中の決まった場所を読む
 - 管理者に渡す設定ファイルは `config.json` にする
   - 入れるのは、管理者が変えたくなる、アプリの機能に関する設定（名前の文字数の上限、シートの期限の日数など）。DB の接続などのデプロイの設定は入れない
-  - アプリは環境変数で設定を受け取る。管理者が `config.json` の値を変えると、その値が環境変数としてアプリに渡る
-  - `config.json` の側：`USER_NAME_MAX_LENGTH`・`SHEET_EXPIRY_DAYS`
-  - `.env` の側（デプロイの設定）：`PUBLIC_URL`・`TZ`・`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE`
-  - compose に直接書くもの（compose のサービスの名前と結び付く値）：`PDF_PAGE_URL`・`GOTENBERG_URL`
-  - `config.json` から環境変数へ渡す仕組みは、実装のとき、または段階5で決める
-- 配布の形のイメージ（細かい構成は段階5で決める）
+  - アプリが起動するときに `config.json` を読み、`display.json` と同じくスキーマで検証する。エディタでも `$schema` で候補と範囲が効く
+  - 間違い（JSON の書き方・キーの書き間違い・範囲の外の値）があれば起動を止め、定義ファイルと同じ一覧の形で出す
+  - `config.json` が無ければ起動を止める。項目は `display.json` と同じく任意で、書かなければ既定値
+  - キー：`userNameMaxLength`（名前の文字数の上限）・`sheetExpiryDays`（シートの期限の日数）
+  - この2つの設定は `config.json` だけで行い、環境変数では受け取らない
+- `.env` に書くもの（デプロイの設定）：`SURVEY_DIR`・`PUBLIC_URL`・`DB_PASSWORD`・`APP_PORT`・`TZ`・`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE`・`GOTENBERG_MEMORY`
+  - `DB_PASSWORD`（DB のパスワード）は必須。未設定なら、compose がメッセージを出して起動しない
+    - DB のユーザー名と DB の名前は、compose に固定する
+    - 初めて起動した後に変えても、DB の側のパスワードは変わらない（公式の PostgreSQL のイメージの仕様）。導入手順書と `.env.example` のコメントで伝える
+  - `APP_PORT`（公開するポート）は、書かなければ 8080。変えたら `PUBLIC_URL` も合わせることを、導入手順書と `.env.example` で伝える
+- compose に直接書くもの（compose のサービスの名前と結び付く値）：`PDF_PAGE_URL`・`GOTENBERG_URL`・DB の接続先
+- 配布用の compose のメモリの上限：Gotenberg 768M・アプリ 512M・DB 256M
+  - `.env` で変えられるのは Gotenberg だけ（`GOTENBERG_MEMORY`。書かなければ `768m`）。アプリと DB は固定
+- 配布の形
 
   ```
   コンテナイメージ
   /app/
-  ├── app.jar           Spring Boot の JAR（schema/ を含む）
-  ├── web/              vue-frontend のビルド結果
-  └── surveys/          管理者のフォルダをマウントする
+  ├── app.jar           Spring Boot の JAR（schema/ と vue-frontend のビルド結果を含む）
+  ├── licenses/         アプリと、同梱するライブラリのライセンス
+  ├── survey/           SURVEY_DIR のフォルダをマウントする
+  └── config.json       管理者の config.json をマウントする
 
   管理者が受け取る設定ファイル一式（ソースコードは含まない）
   survey-sheet/
+  ├── LICENSE
   ├── compose.yaml
   ├── .env.example      SURVEY_DIR など
+  ├── config.json
   ├── schema/           エディタのためだけに同梱する
   └── surveys/
       ├── skill-sheet/  サンプル
@@ -67,7 +93,6 @@
 
 - 起動時の検証は、アプリに含めたスキーマで行う。設定ファイル一式の `schema/` はエディタ用の写しで、食い違ったときは起動時の判定が正
   - Spring Boot 版は、`pom.xml` のリソースで、リポジトリ直下の `schema/` をクラスパスに取り込む
-- 2つ目のサンプル定義のテーマは、機能の改修が終わってから選ぶ
 
 ## 設問の定義（`survey.json`）
 
@@ -273,7 +298,7 @@
 - 名前の検証
   - 空欄不可。空白だけの名前も空欄として断る
   - 届いた名前をそのまま保存する。バックエンドでは空白を取り除かない。文字数も、届いた名前のまま数える
-  - 文字数の上限は、管理者が環境変数 `USER_NAME_MAX_LENGTH` で設定する。既定値は20、1〜100の整数。範囲の外なら起動を止める
+  - 文字数の上限は、管理者が `config.json` の `userNameMaxLength` で設定する。既定値は20、1〜100の整数。範囲の外なら起動を止める
   - 上限の値はバックエンドだけに持つ。フロントは、定義の API の `limits.userNameMaxLength` を入力欄に使う
   - 文字数は UTF-16 の単位で数える。Spring Boot 版は `String.length()`（起動時の値を使うので `@Size` は使わない）
   - 先頭の文字（`=` `+` `-` `@`）の確認は行わない
@@ -288,7 +313,7 @@
 - シートの有無と期限の確認は1つの処理にまとめ、共有ビュー・PDF の `/status`・PDF と CSV のダウンロードで使う
   - Spring Boot 版は `SheetService.findActiveSheet`
   - 期限切れは 410、未存在は 404
-- シートの期限の日数は、管理者が環境変数 `SHEET_EXPIRY_DAYS` で設定する
+- シートの期限の日数は、管理者が `config.json` の `sheetExpiryDays` で設定する
   - 日数の整数。既定値は5、1〜365。範囲の外なら起動を止める
   - 期限切れの画面には、その日数を出す
   - 日数は、期限切れ（410）の `ProblemDetail` に、拡張のメンバー `expiryDays` として添える。値は今の設定の値
@@ -307,10 +332,10 @@
   - 入力の誤り（400）と 500 は `about:blank` のまま
   - 画面の文は、フロントの固定の文言から出す。`detail` の文は画面に出さない
 - 公開の URL
-  - 管理者が環境変数で書く
+  - 管理者が `.env` に書く
   - `PUBLIC_URL`：利用者が開く画面の URL。共有 URL（`…/#/result?id=…`）とダウンロードの URL に使う。未設定、または `http`・`https` の URL として読めなければ、起動を止める
   - 開発の compose：`PUBLIC_URL=http://localhost:5173`
-  - 配布物の `.env.example` と compose：`PUBLIC_URL=http://localhost:8080`
+  - 配布物の `.env.example`：`PUBLIC_URL=http://localhost:8080`
   - PDF の描画役が開く URL は、`PUBLIC_URL` とは別に持つ（「PDF 生成」の `PDF_PAGE_URL`）
 
 ## 自分の結果ページ
@@ -456,6 +481,9 @@
 - フロントは、起動時の検証を通った定義だけを受け取る前提にし、検証しない
 - バックエンドは起動時に `display.json` も検証し、既定値を当ててからフロントに返す。変更は再起動で反映する
 - 間違いが1つでもあれば、起動を止める
+- 検証コマンドは `docker compose run --rm validate`。設定ファイル一式のフォルダで実行する
+  - 配布用の compose に検証用のサービスを置き、`up` では起動しない
+  - 確かめるのは、`SURVEY_DIR` のフォルダの定義ファイルと `config.json`。両方に間違いがあれば、両方の一覧を出す
 - 処理の順序：BOM の除去と文字コードの確認 → JSON として読む（キーの重複の確認を含む）→ スキーマ → コードの規則
   - コードの規則は、`survey.json` のスキーマの違反が0件のときだけ確かめる
 - Spring Boot 版の検証ライブラリは、networknt の json-schema-validator（3.x。Jackson 3 に対応）
@@ -493,6 +521,7 @@
   ```
 
 - 一覧の先頭に件数の行を置き、`survey.json` → `display.json` の順に並べる
+- `config.json` の間違いも、同じ形の一覧で出す
 - 場所は、すべて「ファイル の 場所」の形にする。ファイル全体の間違いは、ファイルの名前だけにする
 
 - キーの並びは `a[0].b` の形で書き、番号は0から数える
@@ -520,6 +549,8 @@
 - マイグレーションは1つの V1 にまとめ直し、新しいテーブルで始める
   - 移行前のスキルシート作成アプリの回答は引き継がない
   - 開発環境では、`docker compose down -v` でボリュームを消してから使う
+- 配布する compose では、DB のデータを Docker が管理するボリュームに置く
+  - バックアップは `pg_dump` で取ることを、導入手順書に書く
 - シートは1行で持ち、回答は文言つきの回答として jsonb の列に入れる。グループと回答の子テーブルは持たない
 - 文言つきの回答の形
 
@@ -591,8 +622,8 @@
 - 描画役が開く URL
   - 環境変数 `PDF_PAGE_URL` で、`PUBLIC_URL` とは別に持つ。開くのは `PDF_PAGE_URL` ＋ `/#/result?id=…`
   - 未設定なら `PUBLIC_URL` と同じ
-  - 配布する compose：`PDF_PAGE_URL=http://app:8080`。開発の compose：`PDF_PAGE_URL=http://frontend:5173`
-  - Gotenberg が開いてよい URL は、`--chromium-allow-list` に書く。開発の compose には、`frontend:5173` と Google Fonts を書く
+  - 配布する compose：`PDF_PAGE_URL=http://survey-sheet:8080`。開発の compose：`PDF_PAGE_URL=http://frontend:5173`
+  - Gotenberg が開いてよい URL は、`--chromium-allow-list` に書く。配布する compose には `survey-sheet:8080`、開発の compose には `frontend:5173` と、どちらにも Google Fonts を書く
 - Gotenberg の URL
   - 環境変数 `GOTENBERG_URL`。必須で、未設定か、`http`・`https` の URL として読めなければ、起動を止める
 - 印刷の設定：A4、余白は上下 15mm・左右 10mm、`print` のメディア、ライトモード。背景は印刷しない（フロントの印刷時の指定で消す）
@@ -625,7 +656,7 @@
   - Spring Boot 版は PDF 専用の `ThreadPoolTaskExecutor`（スレッド数＝同時に頼む数、`queueCapacity`＝待ち行列の数）。あふれたときの `TaskRejectedException` で判定する
   - 環境変数：`PDF_MAX_CONCURRENCY`（同時に頼む数、1〜6）・`PDF_MAX_QUEUE_SIZE`（待ち行列の数、0〜100）。読めない値か範囲の外なら、起動を止める
   - 上限の6は、Gotenberg が同時に動かせる数の上限
-  - 既定値は仮に 2 と 10。Gotenberg のメモリの使い方を測ってから決める
+  - 既定値は、同時に頼む数が 2、待ち行列の数が 10
 
 ## CSV
 
@@ -646,9 +677,3 @@
 - 式として解釈される先頭の文字のエスケープは、バックエンドで行う
 - 尺度の説明の部分（各段階の星と説明）は残し、表示設定の `scale` からバックエンドで組み立てる
 - 固定の文言：1行目の見出しは「名前」。「カテゴリ」「質問項目」は今のまま
-
-## README 用の動画
-
-- 作業ブランチにはコミットせず、メディア専用のブランチに置いて、`raw.githubusercontent.com` から参照する
-- 形式はアニメーション WebP。ライトとダークの両方を撮影し、`<picture>` で切り替える
-- 容量の目安は 5MB 以下、表示幅は 720px

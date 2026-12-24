@@ -10,8 +10,6 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import com.surveysheet.exception.StartupException;
 
@@ -20,18 +18,17 @@ class DefinitionServiceTest {
   private static final String SAMPLE_DIR = "../surveys/skill-sheet";
 
   @Test
-  @DisplayName("SURVEY_DIR の定義ファイルを読み込み、名前の上限を持つ")
+  @DisplayName("SURVEY_DIR の定義ファイルを読み込む")
   void loadsDefinition() {
-    DefinitionService service = new DefinitionService(SAMPLE_DIR, "20");
+    DefinitionService service = new DefinitionService(SAMPLE_DIR);
 
     assertThat(service.getDefinition().version()).hasSize(64);
-    assertThat(service.getUserNameMaxLength()).isEqualTo(20);
   }
 
   @Test
   @DisplayName("SURVEY_DIR が未設定なら、起動を止める")
   void rejectsMissingSurveyDir() {
-    assertThatThrownBy(() -> new DefinitionService("", "20"))
+    assertThatThrownBy(() -> new DefinitionService(""))
         .isInstanceOf(StartupException.class)
         .hasMessageContaining("SURVEY_DIR が設定されていません");
   }
@@ -41,7 +38,7 @@ class DefinitionServiceTest {
   void rejectsMissingDirectory(@TempDir Path dir) {
     String missing = dir.resolve("missing").toString();
 
-    assertThatThrownBy(() -> new DefinitionService(missing, "20"))
+    assertThatThrownBy(() -> new DefinitionService(missing))
         .isInstanceOf(StartupException.class)
         .hasMessage("SURVEY_DIR のフォルダが見つかりません（" + missing + "）。");
   }
@@ -49,9 +46,9 @@ class DefinitionServiceTest {
   @Test
   @DisplayName("無いファイルを、まとめて示す")
   void rejectsMissingFiles(@TempDir Path dir) {
-    assertThatThrownBy(() -> new DefinitionService(dir.toString(), "20"))
+    assertThatThrownBy(() -> new DefinitionService(dir.toString()))
         .isInstanceOf(StartupException.class)
-        .hasMessage("survey.json・display.json がありません（" + dir + "）。");
+        .hasMessage("SURVEY_DIR のフォルダに survey.json・display.json がありません（" + dir + "）。");
   }
 
   @Test
@@ -60,24 +57,8 @@ class DefinitionServiceTest {
     Files.writeString(dir.resolve("survey.json"), "{}");
     Files.writeString(dir.resolve("display.json"), "{}");
 
-    assertThatThrownBy(() -> new DefinitionService(dir.toString(), "20"))
+    assertThatThrownBy(() -> new DefinitionService(dir.toString()))
         .isInstanceOf(StartupException.class)
         .hasMessageStartingWith("定義ファイルに 2 件の間違いがあります。");
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = { "0", "101", "abc", "" })
-  @DisplayName("名前の上限が 1〜100 の整数でなければ、起動を止める")
-  void rejectsInvalidUserNameMaxLength(String value) {
-    assertThatThrownBy(() -> new DefinitionService(SAMPLE_DIR, value))
-        .isInstanceOf(StartupException.class)
-        .hasMessageStartingWith("USER_NAME_MAX_LENGTH は 1〜100 の整数にしてください");
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = { "1", "100" })
-  @DisplayName("名前の上限は、1 と 100 を受け付ける")
-  void acceptsBoundaryUserNameMaxLength(String value) {
-    assertThat(new DefinitionService(SAMPLE_DIR, value).getUserNameMaxLength()).isEqualTo(Integer.parseInt(value));
   }
 }

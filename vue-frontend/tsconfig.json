@@ -31,11 +31,9 @@
     "src/**/*.tsx",
     "src/**/*.vue",
     "playwright.config.ts",
-    "playwright.capture.config.ts",
     "vite.config.ts",
     "vitest.setup.ts",
     "eslint.config.ts",
-    "e2e/**/*.ts",
-    "capture/**/*.ts"
+    "e2e/**/*.ts"
   ]
 }

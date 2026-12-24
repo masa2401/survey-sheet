@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
   <footer class="flex justify-center border-t py-4 print:hidden">
     <Button
       as="a"
-      href="https://github.com/masa2401/FullStack-CreateSkillSheet"
+      href="https://github.com/masa2401/survey-sheet"
       target="_blank"
       rel="noopener noreferrer"
       variant="outline"

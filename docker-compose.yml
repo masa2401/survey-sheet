@@ -1,3 +1,6 @@
+# 配布用の compose（distribution/compose.yaml、プロジェクト名 survey-sheet）と、ネットワークとボリュームを分ける
+name: survey-sheet-dev
+
 services:
   db:
     image: postgres:18.4-alpine
@@ -39,8 +42,6 @@ services:
     container_name: app_backend
     ports:
       - '8080:8080'
-    env_file:
-      - .env
     environment:
       - JAVA_TOOL_OPTIONS=-Xmx512m
       - PUBLIC_URL=http://localhost:5173
@@ -49,6 +50,10 @@ services:
       - TZ=Asia/Tokyo
       - SPRING_JPA_SHOW_SQL=true
       - SURVEY_DIR=/surveys/skill-sheet
+      - CONFIG_FILE=/config.json
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/myapp_db
+      - SPRING_DATASOURCE_USERNAME=postgres
+      - SPRING_DATASOURCE_PASSWORD=postgres_password
     deploy:
       resources:
         limits:
@@ -60,6 +65,7 @@ services:
       # pom.xml の ../schema が、コンテナの中では /schema を指す
       - ./schema:/schema:ro
       - ./surveys:/surveys:ro
+      - ./config.json:/config.json:ro
     depends_on:
       db:
         condition: service_healthy
@@ -96,8 +102,7 @@ services:
     deploy:
       resources:
         limits:
-          # 仮の値。メモリの使い方を測ってから見直す
-          memory: 1G
+          memory: 768M
 
 volumes:
   pgdata:

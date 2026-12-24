@@ -6,14 +6,9 @@
       "description": "定義ファイル（survey.json・display.json）を置いたフォルダ"
     },
     {
-      "name": "sheet.user-name-max-length",
-      "type": "java.lang.Integer",
-      "description": "名前の文字数の上限（1〜100）"
-    },
-    {
-      "name": "sheet.expiry-days",
-      "type": "java.lang.Integer",
-      "description": "シートの期限（日数、1〜365）"
+      "name": "app.config-file",
+      "type": "java.lang.String",
+      "description": "アプリの設定（config.json）のパス"
     },
     {
       "name": "app.public-url",

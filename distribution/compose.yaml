@@ -1,0 +1,82 @@
+# 設定は .env と config.json に書く。このファイルは書き換えない
+name: survey-sheet
+
+services:
+  # app という名前は、Chromium が .app のドメインとして https に変えて開くので使わない
+  survey-sheet:
+    image: &image survey-sheet:local
+    restart: unless-stopped
+    mem_limit: 512m
+    ports:
+      - '${APP_PORT:-8080}:8080'
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?.env に PUBLIC_URL（利用者が開く画面の URL）を書いてください}
+      TZ: ${TZ:-UTC}
+      PDF_MAX_CONCURRENCY: ${PDF_MAX_CONCURRENCY:-2}
+      PDF_MAX_QUEUE_SIZE: ${PDF_MAX_QUEUE_SIZE:-10}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/survey_sheet
+      SPRING_DATASOURCE_USERNAME: survey_sheet
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?.env に DB_PASSWORD（DB のパスワード）を書いてください}
+      PDF_PAGE_URL: http://survey-sheet:8080
+      GOTENBERG_URL: http://gotenberg:3000
+    volumes: &survey-files
+      - type: bind
+        source: ${SURVEY_DIR:?.env に SURVEY_DIR（使うアンケートのフォルダ）を書いてください}
+        target: /app/survey
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./config.json
+        target: /app/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      db:
+        condition: service_healthy
+      gotenberg:
+        condition: service_started
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://localhost:8080/']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  db:
+    image: postgres:18.4-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: survey_sheet
+      POSTGRES_USER: survey_sheet
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?.env に DB_PASSWORD（DB のパスワード）を書いてください}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U survey_sheet -d survey_sheet']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ポートは外に出さず、survey-sheet だけが http://gotenberg:3000 で呼ぶ
+  gotenberg:
+    image: gotenberg/gotenberg:9.12.0-chromium
+    restart: unless-stopped
+    mem_limit: ${GOTENBERG_MEMORY:-768m}
+    # compose の中の名前はプライベートなアドレスなので、開いてよい URL として明示する
+    command:
+      - gotenberg
+      - '--chromium-allow-list=^http://survey-sheet:8080/.*'
+      - '--chromium-allow-list=^https://fonts\.(googleapis|gstatic)\.com/.*'
+
+  # 検証コマンド（docker compose run --rm validate）。プロファイルを付けて、up では起動しないようにする
+  validate:
+    profiles: [tools]
+    image: *image
+    command: [validate]
+    volumes: *survey-files
+
+volumes:
+  db-data:
