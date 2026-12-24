@@ -38,7 +38,7 @@ class ValidateCommandTest {
   @DisplayName("間違いが無ければ、アプリの名前を添えて伝え、0 で終わる")
   void passesValidFiles() {
     assertThat(run(SAMPLE_DIR)).isZero();
-    assertThat(out()).isEqualTo("定義ファイル（スキルシート作成ページ）に、間違いはありません。\n");
+    assertThat(out()).isEqualTo("定義ファイル（スキルシート作成ページ）に、問題はありません。\n");
     assertThat(err()).isEmpty();
   }
 
