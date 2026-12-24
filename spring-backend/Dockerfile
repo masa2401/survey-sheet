@@ -37,9 +37,8 @@ COPY --from=web /web/dist/third-party-licenses.md licenses/frontend.md
 COPY --from=build /app/target/licenses/THIRD-PARTY.txt licenses/backend.txt
 COPY --from=build /app/target/classes/font-awesome/LICENSE.txt licenses/font-awesome.txt
 
-# compose が、使うアンケートのフォルダと config.json を、この場所に渡す
-ENV SURVEY_DIR=/app/survey \
-    CONFIG_FILE=/app/config.json
+# compose が、使うアンケートのフォルダを、この場所に渡す
+ENV SURVEY_DIR=/app/survey
 
 USER app
 EXPOSE 8080

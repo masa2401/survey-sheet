@@ -97,8 +97,6 @@ final class SchemaValidator {
           ? "空欄にはできません。"
           : length(instance) + "文字です。" + args[0] + "文字以上にしてください。";
       case "maxLength" -> length(instance) + "文字あります。" + args[0] + "文字までにしてください。";
-      case "minimum" -> "値が" + instance + "です。" + args[0] + "以上にしてください。";
-      case "maximum" -> "値が" + instance + "です。" + args[0] + "以下にしてください。";
       case "pattern" -> patternMessage(parentOf(error.getSchemaLocation()));
       case "enum" -> "「" + DefinitionError.visible(instance.isString() ? instance.stringValue() : instance.toString())
           + "」：" + parentOf(error.getSchemaLocation()).path("errorMessage").asString("使えない値です。");

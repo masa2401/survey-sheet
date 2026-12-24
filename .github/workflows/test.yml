@@ -40,7 +40,6 @@ jobs:
               - 'spring-backend/**'
               - 'schema/**'
               - 'surveys/**'
-              - 'config.json'
 
   frontend-test:
     needs: changes

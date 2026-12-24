@@ -1,4 +1,4 @@
-# 設定は .env と config.json に書く。このファイルは書き換えない
+# 設定は .env に書く。このファイルは書き換えない
 name: survey-sheet
 
 services:
@@ -11,6 +11,8 @@ services:
       - '${APP_PORT:-8080}:8080'
     environment:
       PUBLIC_URL: ${PUBLIC_URL:?.env に PUBLIC_URL（利用者が開く画面の URL）を書いてください}
+      USER_NAME_MAX_LENGTH: ${USER_NAME_MAX_LENGTH:-20}
+      SHEET_EXPIRY_DAYS: ${SHEET_EXPIRY_DAYS:-5}
       TZ: ${TZ:-UTC}
       PDF_MAX_CONCURRENCY: ${PDF_MAX_CONCURRENCY:-2}
       PDF_MAX_QUEUE_SIZE: ${PDF_MAX_QUEUE_SIZE:-10}
@@ -23,12 +25,6 @@ services:
       - type: bind
         source: ${SURVEY_DIR:?.env に SURVEY_DIR（使うアンケートのフォルダ）を書いてください}
         target: /app/survey
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ./config.json
-        target: /app/config.json
         read_only: true
         bind:
           create_host_path: false

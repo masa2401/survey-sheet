@@ -64,7 +64,7 @@ public final class DefinitionLoader {
         DefinitionFileParser.read(dir.resolve(DISPLAY_FILE)));
     return switch (result) {
       case Loaded loaded -> loaded.definition();
-      case Invalid invalid -> throw new StartupException(DefinitionError.report("定義ファイル", invalid.errors()));
+      case Invalid invalid -> throw new StartupException(DefinitionError.report(invalid.errors()));
     };
   }
 

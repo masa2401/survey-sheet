@@ -14,7 +14,6 @@ public class SurveySheetApplication {
     if (args.length > 0 && args[0].equals(ValidateCommand.NAME)) {
       System.exit(ValidateCommand.run(
           Objects.requireNonNullElse(System.getenv("SURVEY_DIR"), ""),
-          Objects.requireNonNullElse(System.getenv("CONFIG_FILE"), ""),
           System.out,
           System.err));
     }

@@ -50,7 +50,6 @@ import com.surveysheet.service.pdf.PdfRenderer;
  */
 @SpringBootTest(properties = {
     "survey.dir=../surveys/skill-sheet",
-    "app.config-file=../config.json",
     "app.public-url=http://localhost:5173",
     "app.pdf-page-url=http://app:8080",
     "app.gotenberg-url=http://gotenberg:3000",

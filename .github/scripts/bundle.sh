@@ -9,7 +9,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 bundle=$out/survey-sheet
 
 mkdir "$out" "$bundle"
-cp "$root/LICENSE" "$root/config.json" "$root/distribution/.env.example" "$bundle/"
+cp "$root/LICENSE" "$root/distribution/.env.example" "$bundle/"
 cp -R "$root/schema" "$root/surveys" "$bundle/"
 find "$bundle" -name .DS_Store -delete
 

@@ -31,14 +31,12 @@
     - Gotenberg 9.12 では、CSS のマスクで描いたアイコンは PDF に出る。`printBackground=false` でも背景色が印刷されるので、`ResultPage.vue` の枠に `print:bg-transparent` を付けて消している
   - 回数制限・信頼するプロキシ・`API_PUBLIC_URL`・CORS の設定は消した
 - 段階5の単位1（動く配布物）を作った
-  - `config.json`：読むのは `service/definition/AppConfigLoader`（普通のクラス。定義ファイルと同じ読み込みと検証の処理を使う）、Spring とつなぐのは `AppConfigService`。スキーマは `schema/config.schema.json`。名前の上限と期限の日数は `AppConfigService` から取る
-    - 間違いの一覧の見出しは「設定ファイルに N 件の間違いがあります。」（定義ファイルは「定義ファイルに…」）。`DefinitionError.report` に見出しの種類を渡す
-    - パスは環境変数 `CONFIG_FILE`。未設定なら起動を止める
-  - 置き場所：配布用の compose と `.env` の見本は `distribution/`（`compose.yaml`・`.env.example`）、`config.json` はリポジトリ直下（開発の compose とテストも同じファイルを使う）
-    - リリースのときに、`distribution/` の2つと `config.json`・`schema/`・`surveys/`・`LICENSE` を一式にまとめる（単位4）
+  - 名前の上限と期限の日数は、`.env` の `USER_NAME_MAX_LENGTH`・`SHEET_EXPIRY_DAYS` から `config/SheetConfig` が読む。範囲の確認は `config/SettingParser`（PDF の設定と共用）
+  - 置き場所：配布用の compose と `.env` の見本は `distribution/`（`compose.yaml`・`.env.example`）
+    - リリースのときに、`distribution/` の2つと `schema/`・`surveys/`・`LICENSE` を一式にまとめる（単位4）
   - イメージ（`spring-backend/Dockerfile`。context はリポジトリ直下）
     - 画面をビルドして JAR の `static/` に入れ、バックエンドが配る。画面のファイルは `no-cache`、応答の圧縮を有効にした
-    - コンテナの中では、アンケートのフォルダを `/app/survey`、`config.json` を `/app/config.json` に置く（イメージの `ENV` の `SURVEY_DIR`・`CONFIG_FILE`）
+    - コンテナの中では、アンケートのフォルダを `/app/survey` に置く（イメージの `ENV` の `SURVEY_DIR`）
     - root でないユーザー（`app`）で動かす。画面のビルドは、CI と同じ npm 12 で行う
     - 読むファイルは `Dockerfile.dockerignore` で絞る
   - 配布用の compose
@@ -48,21 +46,19 @@
     - ヘルスチェック：アプリは画面を取れるか、DB は `pg_isready`
     - メモリの上限は `mem_limit` で書く（値は単位3）
   - DB の接続先・ユーザー名・パスワードは、`application.properties` に既定値を持たず、環境変数（`SPRING_DATASOURCE_*`）で渡す
-  - 開発の compose：プロジェクト名は `survey-sheet-dev`。`config.json` を `/config.json` に渡す
+  - 開発の compose：プロジェクト名は `survey-sheet-dev`
     - `.env` は使わない。リポジトリを複製しただけの状態で起動し、PDF まで作れることを確認済み（Spring Boot 4.2.1）。古い名前のときのボリューム（`survey-sheet_pgdata` など）は残る
-  - CI は、`config.json` の変更でもバックエンドのテストを動かす
   - 手元で一式を組んで、次を確かめた
-    - 画面（TOP と共有の URL）、保存・共有・CSV・PDF（結果のページの形で、アイコンも出る）、名前の上限が `config.json` の値で効くこと
-    - `config.json` の間違いは一覧の形で起動を止める。`.env` の `DB_PASSWORD` が無ければ compose が止まる。無いフォルダや無い `config.json` は、Docker が「bind source path does not exist」で止める
+    - 画面（TOP と共有の URL）、保存・共有・CSV・PDF（結果のページの形で、アイコンも出る）、`.env` の名前の上限と期限の日数が効くこと
+    - `.env` の範囲の外の値は起動を止める。`DB_PASSWORD` が無ければ compose が止まる。無いフォルダは、Docker が「bind source path does not exist」で止める
     - `APP_PORT=127.0.0.1:…` の形で書ける。止めて起動し直してもシートが残る
-    - `config.json` をファイルごと置き換えて保存しても、`docker compose restart survey-sheet` で読み直す
 - 段階5の単位2（検証コマンド）を作った
   - 呼び方は `docker compose run --rm validate`。入口は `ValidateCommand`。`main` が引数 `validate` で振り分け、Spring を起動しない
-  - フォルダとファイルの確認と読み込みは、`DefinitionLoader.loadFrom`・`AppConfigLoader.loadFrom` にある。起動時（`DefinitionService`・`AppConfigService`）と検証コマンドが同じ処理を呼ぶ
+  - フォルダとファイルの確認と読み込みは、`DefinitionLoader.loadFrom` にある。起動時（`DefinitionService`）と検証コマンドが同じ処理を呼ぶ
   - 間違いの一覧は標準エラー、間違いが無いときの文は標準出力に出す。終了コードは、間違いがあれば 1、無ければ 0
-  - 間違いが無いときの文（「定義ファイル（アプリの名前）と設定ファイルに、間違いはありません。」）は仮
+  - 間違いが無いときの文（「定義ファイル（アプリの名前）に、間違いはありません。」）は仮
   - 配布用の compose の `validate` のサービス：プロファイル `tools` を付け、`up` では起動しない。イメージとマウントは YAML のアンカーでアプリのサービスと共有し、DB・Gotenberg への依存は持たない
-  - 手元の一式で、間違いが無いとき、両方に間違いがあるとき、アプリが動いている間に使ったとき（アプリは止まらない）を確かめた
+  - 手元の一式で、間違いが無いとき、間違いがあるとき、アプリが動いている間に使ったとき（アプリは止まらない）を確かめた
 - 段階5の単位3（メモリの測定と既定値）を終えた
   - 既定値：`PDF_MAX_CONCURRENCY` は 2、`PDF_MAX_QUEUE_SIZE` は 10。配布用の compose の上限は Gotenberg 768M・アプリ 512M・DB 256M で、Gotenberg だけ `.env` の `GOTENBERG_MEMORY` で変えられる
   - 測った条件：MacBook の Docker（arm64、CPU 10個）。定義の上限の500項目に回答したシート（PDF は50ページ）。x86 のサーバーでは測っていない
@@ -87,9 +83,9 @@
   - 書いた手順と JSON の例は、手元の一式で実際に動かして確かめた（起動、アンケートの切り替え、反映、バックアップと復元、DB のパスワードの変更、リリースの上げ方、看板の表示）
   - HTTPS（Caddy を前に置く形）は、手元の証明書で確かめた。実際のドメインでは試していない
   - ダウンロードのリンクは、最初のリリースを公開するまで開けない
-  - `.env` を変えたときは `docker compose up -d`、定義ファイルと `config.json` を変えたときは `docker compose restart survey-sheet` で反映する
+  - `.env` を変えたときは `docker compose up -d`、定義ファイルを変えたときは `docker compose restart survey-sheet` で反映する
 - Spring Boot は 4.2.1。4.1.2 で作った DB とシートをそのまま使えること、メモリが上限に収まることを確認済み
-- バックエンドのテストは、`./mvnw test` で通ることを確認済み（174件）
+- バックエンドのテストは、`./mvnw test` で通ることを確認済み（161件）
 - バックエンドのパッケージは `com.surveysheet`
 - フロントの改修は、4つの単位がすべて済んだ
   - 定義の読み込み：型は `types/definition.ts`、API を呼ぶのは `utils/api.ts` の `fetchDefinition`、置き場所は `utils/definition.ts`
@@ -132,7 +128,7 @@
   - アイコン（`appIcon`・`groupIcons`。Font Awesome のクラス名の形で指定し、既定値は無し）
   - CSV はバックエンドで作る。星の表示と凡例はフロントで作る
   - CSV と PDF のファイル名（表示設定の `fileName` を共用、`Content-Disposition` の形、使えない文字の置き換え）、CSV の BOM、時間帯（`TZ`）
-  - 管理者が書く設定（`config.json` の仕組みとキー、`.env` に書くもの、使うアンケートのフォルダの指定、DB のパスワードとポート、DB のデータの置き場所）
+  - 管理者が書く設定（`.env` に書くもの、使うアンケートのフォルダの指定、DB のパスワードとポート、DB のデータの置き場所）
   - 定義ファイルの検証とエラーの一覧の形
   - リリースとライセンス（イメージの置き場所、一式の渡し方と上げ方、リリースのバージョン、始める操作、MIT）
   - 配信は同一デプロイだけ。公開デプロイは、とりあえず考えない
@@ -142,7 +138,7 @@
 ## 進め方
 
 - 段階5は、動く配布物を先に作り、管理者の手順の順に進める。単位1〜5は済んだ。残りは最初のリリース
-  1. 動く配布物：画面込みのイメージ、配布用の compose、`.env.example`、`config.json` の仕組み、DB の接続の設定（済み）
+  1. 動く配布物：画面込みのイメージ、配布用の compose、`.env.example`、DB の接続の設定（済み）
   2. 検証コマンド（済み）
   3. メモリの測定と既定値（済み）
   4. リリースとライセンス：配り方・バージョン・GitHub Actions でのリリース、ライセンス（済み）
@@ -156,14 +152,14 @@
 ## 完成形のイメージ（段階5を終えた時点）
 
 - 管理者から見た流れ
-  1. GitHub Releases から、設定ファイル一式（`compose.yaml`・`.env.example`・`config.json`・`schema/`・`surveys/` のサンプル）をダウンロードする。アプリのイメージは、compose が GHCR から取ってくる
+  1. GitHub Releases から、設定ファイル一式（`compose.yaml`・`.env.example`・`schema/`・`surveys/` のサンプル）をダウンロードする。アプリのイメージは、compose が GHCR から取ってくる
   2. 導入手順書（`README.md`）を読み、`surveys/` のサンプルを複製して `survey.json` と `display.json` を書く。エディタで、スキーマの候補とエラーの波線が出る
-  3. `.env.example` を `.env` に複製して、使うアンケートのフォルダ（`SURVEY_DIR`）・`PUBLIC_URL`・DB のパスワードなどを書く。名前の文字数の上限とシートの期限の日数は、`config.json` で変える
-  4. 検証コマンド（`docker compose run --rm validate`）で、定義ファイルと `config.json` を確かめる。起動時と同じ形のエラーの一覧が出る
+  3. `.env.example` を `.env` に複製して、使うアンケートのフォルダ（`SURVEY_DIR`）・`PUBLIC_URL`・DB のパスワードなどを書く。名前の文字数の上限とシートの期限の日数も、ここで変える
+  4. 検証コマンド（`docker compose run --rm validate`）で、定義ファイルを確かめる。起動時と同じ形のエラーの一覧が出る
   5. `docker compose up` で、アプリ・DB・Gotenberg が起動する。必要なメモリの目安は、導入手順書にある
   6. ブラウザで `PUBLIC_URL` を開いて使う。HTTPS にするときは、前にプロキシを置く（導入手順書で説明する）
-  7. 設問を変えるときは、定義を直し、検証コマンド（`docker compose run --rm validate`）で定義ファイルと `config.json` を確かめてから再起動する
-  8. 新しいリリースに上げるときは、新しい一式の `compose.yaml` と `schema/` だけを差し替えて起動する。`.env`・`config.json`・`surveys/` は残す。DB は、起動時に Flyway が移す
+  7. 設問を変えるときは、定義を直し、検証コマンド（`docker compose run --rm validate`）で確かめてから再起動する
+  8. 新しいリリースに上げるときは、新しい一式の `compose.yaml` と `schema/` だけを差し替えて起動する。`.env` と `surveys/` は残す。DB は、起動時に Flyway が移す
 - 利用者から見たこと：画面と操作は今と同じ。フッターの GitHub のリンクは、このリポジトリを指す
 - 配布物
   - アプリのイメージ：Spring Boot の JAR と、画面（Vue のビルド結果）を1つに入れる。バックエンドが、画面と API を同じポート（8080）で配信する

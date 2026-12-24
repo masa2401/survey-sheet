@@ -1,5 +1,0 @@
-{
-  "$schema": "./schema/config.schema.json",
-  "userNameMaxLength": 20,
-  "sheetExpiryDays": 5
-}

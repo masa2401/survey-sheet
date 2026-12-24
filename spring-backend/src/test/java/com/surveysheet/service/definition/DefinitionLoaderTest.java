@@ -466,7 +466,7 @@ class DefinitionLoaderTest {
   @Test
   @DisplayName("エラーの一覧の文は、すべての場所を「ファイル の 場所」の形にし、見つけた順に並べる")
   void formatsReport() {
-    String report = DefinitionError.report("定義ファイル", List.of(
+    String report = DefinitionError.report(List.of(
         DefinitionError.at("survey.json", "", "「selectableGroups」のキーがありません。"),
         new DefinitionError("survey.json",
             List.of("alwaysShownGroups[0].label（A）", "selectableGroups[0].label（A）"),

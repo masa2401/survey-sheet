@@ -50,7 +50,6 @@ services:
       - TZ=Asia/Tokyo
       - SPRING_JPA_SHOW_SQL=true
       - SURVEY_DIR=/surveys/skill-sheet
-      - CONFIG_FILE=/config.json
       - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/myapp_db
       - SPRING_DATASOURCE_USERNAME=postgres
       - SPRING_DATASOURCE_PASSWORD=postgres_password
@@ -65,7 +64,6 @@ services:
       # pom.xml の ../schema が、コンテナの中では /schema を指す
       - ./schema:/schema:ro
       - ./surveys:/surveys:ro
-      - ./config.json:/config.json:ro
     depends_on:
       db:
         condition: service_healthy

@@ -44,7 +44,6 @@ zip がよければ、[survey-sheet.zip](https://github.com/masa2401/survey-shee
 survey-sheet/
 ├── compose.yaml      起動の設定（書き換えない）
 ├── .env.example      .env の見本
-├── config.json       アプリの設定
 ├── schema/           エディタに候補や間違いを出すためのファイル
 ├── surveys/
 │   └── skill-sheet/  サンプルのアンケート
@@ -198,40 +197,33 @@ survey.json の alwaysShownGroups[0].label
 
 間違いが無くなったら、反映します。変えたファイルで、コマンドが違います。
 
-| 変えたファイル                               | 反映するコマンド                      |
-| -------------------------------------------- | ------------------------------------- |
-| `.env`（`SURVEY_DIR` など）                  | `docker compose up -d`                |
-| `survey.json`・`display.json`・`config.json` | `docker compose restart survey-sheet` |
+| 変えたファイル                | 反映するコマンド                      |
+| ----------------------------- | ------------------------------------- |
+| `.env`（`SURVEY_DIR` など）   | `docker compose up -d`                |
+| `survey.json`・`display.json` | `docker compose restart survey-sheet` |
 
 `survey.json` を変えて反映すると、回答の途中だった人は、最初からになります。\
 保存済みのシートは、回答したときの設問のまま、期限まで表示できます。
 
 ## 3. 設定を変える
 
-### `config.json`
+| 項目                   | 内容                                                   | 書かないとき |
+| ---------------------- | ------------------------------------------------------ | ------------ |
+| `SURVEY_DIR`           | 使うアンケートのフォルダ                               | 起動しない   |
+| `PUBLIC_URL`           | 回答者が開く URL。共有 URL とダウンロードの URL に使う | 起動しない   |
+| `DB_PASSWORD`          | DB のパスワード                                        | 起動しない   |
+| `USER_NAME_MAX_LENGTH` | 回答者の名前の文字数の上限（1〜100）                   | `20`         |
+| `SHEET_EXPIRY_DAYS`    | 保存したシートを消すまでの日数（1〜365）               | `5`          |
+| `APP_PORT`             | 画面を公開するポート                                   | `8080`       |
+| `TZ`                   | 時間帯。ファイル名の日付と、シートを消す時刻に使う     | `UTC`        |
+| `PDF_MAX_CONCURRENCY`  | 同時に作る PDF の数（1〜6）                            | `2`          |
+| `PDF_MAX_QUEUE_SIZE`   | 順番を待てる PDF の数（0〜100）                        | `10`         |
+| `GOTENBERG_MEMORY`     | PDF を作る Gotenberg が使えるメモリの上限              | `768m`       |
 
-| 項目                | 内容                           | 範囲   | 書かないとき |
-| ------------------- | ------------------------------ | ------ | ------------ |
-| `userNameMaxLength` | 回答者の名前の文字数の上限     | 1〜100 | 20           |
-| `sheetExpiryDays`   | 保存したシートを消すまでの日数 | 1〜365 | 5            |
+`APP_PORT` を変えたら、`PUBLIC_URL` のポートも合わせてください。
 
 シートは、回答者が URL・PDF・CSV のどれかを選んだときに保存されます。\
 期限を過ぎると開けなくなり、毎日午前3時にまとめて消えます。
-
-### `.env`
-
-| 項目                  | 内容                                                   | 書かないとき |
-| --------------------- | ------------------------------------------------------ | ------------ |
-| `SURVEY_DIR`          | 使うアンケートのフォルダ                               | 起動しない   |
-| `PUBLIC_URL`          | 回答者が開く URL。共有 URL とダウンロードの URL に使う | 起動しない   |
-| `DB_PASSWORD`         | DB のパスワード                                        | 起動しない   |
-| `APP_PORT`            | 画面を公開するポート                                   | `8080`       |
-| `TZ`                  | 時間帯。ファイル名の日付と、シートを消す時刻に使う     | `UTC`        |
-| `PDF_MAX_CONCURRENCY` | 同時に作る PDF の数（1〜6）                            | `2`          |
-| `PDF_MAX_QUEUE_SIZE`  | 順番を待てる PDF の数（0〜100）                        | `10`         |
-| `GOTENBERG_MEMORY`    | PDF を作る Gotenberg が使えるメモリの上限              | `768m`       |
-
-`APP_PORT` を変えたら、`PUBLIC_URL` のポートも合わせてください。
 
 ## 4. 公開する
 
@@ -271,7 +263,7 @@ docker compose exec db pg_dump -U survey_sheet -d survey_sheet -Fc -f /tmp/backu
 docker compose cp db:/tmp/backup.dump ./backup.dump
 ```
 
-`.env`・`config.json`・`surveys/` も、一緒に控えておいてください。
+`.env` と `surveys/` も一緒に控えておいてください。
 
 ### バックアップから戻す
 
@@ -292,11 +284,10 @@ docker compose up -d
 3. 新しい一式を別のフォルダに展開し、`compose.yaml` と `schema/` だけを差し替える
 4. `docker compose run --rm validate` で確かめ、`docker compose up -d` で起動する
 
-`.env`・`config.json`・`surveys/` は、そのまま使います。\
-一式を上から展開すると、`config.json` が初期値に戻るので注意してください。
+`.env` と `surveys/` は、そのまま使います。
 
 バージョンは `1.2.3` の形です。1つ目の数字が変わったリリースでは、\
-`.env`・`config.json`・`survey.json`・`display.json` を直す必要があります。
+`.env`・`survey.json`・`display.json` を直す必要があります。
 
 ### DB のパスワードを変える
 
@@ -336,10 +327,10 @@ docker compose logs --tail 50 survey-sheet
 | 出るメッセージや様子                                     | 原因と直し方                                                                                               |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `required variable DB_PASSWORD is missing a value`       | `.env` が無いか、`DB_PASSWORD` が空です。`.env` に書いてください                                           |
-| `bind source path does not exist`                        | `SURVEY_DIR` のフォルダか、`config.json` がありません。パスを確かめてください                              |
+| `bind source path does not exist`                        | `SURVEY_DIR` のフォルダがありません。パスを確かめてください                                                |
 | `port is already allocated`                              | ポートがほかで使われています。`APP_PORT` と `PUBLIC_URL` を変えてください                                  |
 | `password authentication failed for user "survey_sheet"` | `.env` と DB のパスワードが違います。「[DB のパスワードを変える](#db-のパスワードを変える)」を見てください |
-| 画面が開かず、`survey-sheet` が再起動を繰り返す          | ログに出ている間違いを直してください。定義ファイルと `config.json` は、検証コマンドでも確かめられます      |
+| 画面が開かず、`survey-sheet` が再起動を繰り返す          | ログに出ている間違いを直してください。定義ファイルは、検証コマンドでも確かめられます                       |
 | 共有 URL が `localhost` になっている                     | `PUBLIC_URL` を、回答者が開く URL に変えてください                                                         |
 | 混んだときに、一部の PDF の生成が失敗する                | 「[PDF を同時に多く作れるようにする](#pdf-を同時に多く作れるようにする)」を見てください                    |
 

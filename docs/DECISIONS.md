@@ -24,10 +24,10 @@
 - 設定ファイル一式は、GitHub Releases に `survey-sheet.zip` と `survey-sheet.tar.gz` を付けて渡す
   - 2つの中身は同じで、展開すると `survey-sheet/` フォルダが1つできる
   - ファイル名にバージョンは入れない。導入手順書には、最新版を指す URL（`…/releases/latest/download/survey-sheet.zip`）を書く
-- 新しいリリースに上げるときは、`compose.yaml` と `schema/` だけを差し替える。`.env`・`config.json`・`surveys/` は残す
+- 新しいリリースに上げるときは、`compose.yaml` と `schema/` だけを差し替える。`.env` と `surveys/` は残す
   - ほかに直すものがあれば、リリースの説明に書く
 - リリースのバージョンは、セマンティックバージョニングで `1.0.0` から始める（設問の定義から計算するハッシュの「バージョン」とは別のもの）
-  - 1桁目：管理者が `survey.json`・`display.json`・`config.json`・`.env` を直す必要がある変更
+  - 1桁目：管理者が `survey.json`・`display.json`・`.env` を直す必要がある変更
   - 2桁目：機能の追加
   - 3桁目：不具合の修正と、依存するライブラリの更新
   - 配布する `compose.yaml` には、イメージのバージョンを最後の桁まで書く
@@ -54,14 +54,9 @@
   - 1つのアンケートのファイル（`survey.json`・`display.json`）は、1つのフォルダにまとめる
   - 配布物でも同じ位置関係にする。管理者は、サンプルのフォルダを `surveys/` の中に複製して書き始める
   - 使うアンケートのフォルダは、管理者が `.env` の `SURVEY_DIR` に、設定ファイル一式から見たパス（例：`./surveys/my-survey`）で書く。compose がそのフォルダをコンテナに渡し、アプリはコンテナの中の決まった場所を読む
-- 管理者に渡す設定ファイルは `config.json` にする
-  - 入れるのは、管理者が変えたくなる、アプリの機能に関する設定（名前の文字数の上限、シートの期限の日数など）。DB の接続などのデプロイの設定は入れない
-  - アプリが起動するときに `config.json` を読み、`display.json` と同じくスキーマで検証する。エディタでも `$schema` で候補と範囲が効く
-  - 間違い（JSON の書き方・キーの書き間違い・範囲の外の値）があれば起動を止め、定義ファイルと同じ一覧の形で出す
-  - `config.json` が無ければ起動を止める。項目は `display.json` と同じく任意で、書かなければ既定値
-  - キー：`userNameMaxLength`（名前の文字数の上限）・`sheetExpiryDays`（シートの期限の日数）
-  - この2つの設定は `config.json` だけで行い、環境変数では受け取らない
-- `.env` に書くもの（デプロイの設定）：`SURVEY_DIR`・`PUBLIC_URL`・`DB_PASSWORD`・`APP_PORT`・`TZ`・`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE`・`GOTENBERG_MEMORY`
+- 管理者が変える設定は、すべて `.env` に書く
+  - 項目：`SURVEY_DIR`・`PUBLIC_URL`・`DB_PASSWORD`・`USER_NAME_MAX_LENGTH`・`SHEET_EXPIRY_DAYS`・`APP_PORT`・`TZ`・`PDF_MAX_CONCURRENCY`・`PDF_MAX_QUEUE_SIZE`・`GOTENBERG_MEMORY`
+  - `USER_NAME_MAX_LENGTH`（名前の文字数の上限、1〜100）は、書かなければ 20。`SHEET_EXPIRY_DAYS`（シートの期限の日数、1〜365）は、書かなければ 5
   - `DB_PASSWORD`（DB のパスワード）は必須。未設定なら、compose がメッセージを出して起動しない
     - DB のユーザー名と DB の名前は、compose に固定する
     - 初めて起動した後に変えても、DB の側のパスワードは変わらない（公式の PostgreSQL のイメージの仕様）。導入手順書と `.env.example` のコメントで伝える
@@ -76,15 +71,13 @@
   /app/
   ├── app.jar           Spring Boot の JAR（schema/ と vue-frontend のビルド結果を含む）
   ├── licenses/         アプリと、同梱するライブラリのライセンス
-  ├── survey/           SURVEY_DIR のフォルダをマウントする
-  └── config.json       管理者の config.json をマウントする
+  └── survey/           SURVEY_DIR のフォルダをマウントする
 
   管理者が受け取る設定ファイル一式（ソースコードは含まない）
   survey-sheet/
   ├── LICENSE
   ├── compose.yaml
   ├── .env.example      SURVEY_DIR など
-  ├── config.json
   ├── schema/           エディタのためだけに同梱する
   └── surveys/
       ├── skill-sheet/  サンプル
@@ -298,7 +291,7 @@
 - 名前の検証
   - 空欄不可。空白だけの名前も空欄として断る
   - 届いた名前をそのまま保存する。バックエンドでは空白を取り除かない。文字数も、届いた名前のまま数える
-  - 文字数の上限は、管理者が `config.json` の `userNameMaxLength` で設定する。既定値は20、1〜100の整数。範囲の外なら起動を止める
+  - 文字数の上限は、管理者が `.env` の `USER_NAME_MAX_LENGTH` で設定する。既定値は20、1〜100の整数。範囲の外なら起動を止める
   - 上限の値はバックエンドだけに持つ。フロントは、定義の API の `limits.userNameMaxLength` を入力欄に使う
   - 文字数は UTF-16 の単位で数える。Spring Boot 版は `String.length()`（起動時の値を使うので `@Size` は使わない）
   - 先頭の文字（`=` `+` `-` `@`）の確認は行わない
@@ -313,7 +306,7 @@
 - シートの有無と期限の確認は1つの処理にまとめ、共有ビュー・PDF の `/status`・PDF と CSV のダウンロードで使う
   - Spring Boot 版は `SheetService.findActiveSheet`
   - 期限切れは 410、未存在は 404
-- シートの期限の日数は、管理者が `config.json` の `sheetExpiryDays` で設定する
+- シートの期限の日数は、管理者が `.env` の `SHEET_EXPIRY_DAYS` で設定する
   - 日数の整数。既定値は5、1〜365。範囲の外なら起動を止める
   - 期限切れの画面には、その日数を出す
   - 日数は、期限切れ（410）の `ProblemDetail` に、拡張のメンバー `expiryDays` として添える。値は今の設定の値
@@ -483,7 +476,7 @@
 - 間違いが1つでもあれば、起動を止める
 - 検証コマンドは `docker compose run --rm validate`。設定ファイル一式のフォルダで実行する
   - 配布用の compose に検証用のサービスを置き、`up` では起動しない
-  - 確かめるのは、`SURVEY_DIR` のフォルダの定義ファイルと `config.json`。両方に間違いがあれば、両方の一覧を出す
+  - 確かめるのは、`SURVEY_DIR` のフォルダの定義ファイル。`.env` の値は、起動するときに確かめる
 - 処理の順序：BOM の除去と文字コードの確認 → JSON として読む（キーの重複の確認を含む）→ スキーマ → コードの規則
   - コードの規則は、`survey.json` のスキーマの違反が0件のときだけ確かめる
 - Spring Boot 版の検証ライブラリは、networknt の json-schema-validator（3.x。Jackson 3 に対応）
@@ -521,7 +514,6 @@
   ```
 
 - 一覧の先頭に件数の行を置き、`survey.json` → `display.json` の順に並べる
-- `config.json` の間違いも、同じ形の一覧で出す
 - 場所は、すべて「ファイル の 場所」の形にする。ファイル全体の間違いは、ファイルの名前だけにする
 
 - キーの並びは `a[0].b` の形で書き、番号は0から数える

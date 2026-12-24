@@ -17,11 +17,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.surveysheet.service.AppConfigService;
+import com.surveysheet.config.SheetConfig;
 import com.surveysheet.service.DefinitionService;
 import com.surveysheet.service.IconService;
 import com.surveysheet.service.IconService.IconUrls;
-import com.surveysheet.service.definition.AppConfig;
 import com.surveysheet.service.definition.Definition;
 import com.surveysheet.service.definition.Display;
 
@@ -38,7 +37,7 @@ class DefinitionControllerTest {
   private IconService iconService;
 
   @MockitoBean
-  private AppConfigService appConfigService;
+  private SheetConfig sheetConfig;
 
   @Test
   @DisplayName("GET /api/survey - 版・設問・表示設定・アイコンの URL・入力の上限を返す")
@@ -53,7 +52,7 @@ class DefinitionControllerTest {
             new Display.Top(null, "見出し"), new Display.Result("{name}のアンケート"),
             new Display.Csv("評価項目")));
     when(service.getDefinition()).thenReturn(definition);
-    when(appConfigService.getConfig()).thenReturn(new AppConfig(20, 5));
+    when(sheetConfig.getUserNameMaxLength()).thenReturn(20);
     when(iconService.getUrls()).thenReturn(new IconUrls(null, Map.of("common", "/api/icons/solid/briefcase.svg")));
 
     mockMvc.perform(get("/api/survey"))

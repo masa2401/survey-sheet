@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.surveysheet.config.SheetConfig;
 import com.surveysheet.dto.request.GroupRequest;
 import com.surveysheet.dto.request.SaveSheetRequest;
 import com.surveysheet.entity.Sheet;
@@ -34,14 +35,14 @@ public class SheetService {
 
   private final SheetRepository repository;
   private final DefinitionService definitionService;
-  private final AppConfigService appConfigService;
+  private final SheetConfig sheetConfig;
   private final JsonMapper jsonMapper;
 
   public SheetService(SheetRepository repository, DefinitionService definitionService,
-      AppConfigService appConfigService, JsonMapper jsonMapper) {
+      SheetConfig sheetConfig, JsonMapper jsonMapper) {
     this.repository = repository;
     this.definitionService = definitionService;
-    this.appConfigService = appConfigService;
+    this.sheetConfig = sheetConfig;
     this.jsonMapper = jsonMapper;
   }
 
@@ -70,7 +71,7 @@ public class SheetService {
     }
 
     repository.insertIfAbsent(UUID.randomUUID(), key, request.userName(), jsonMapper.writeValueAsString(answer),
-        now, now.plus(Duration.ofDays(appConfigService.getConfig().sheetExpiryDays())));
+        now, now.plus(Duration.ofDays(sheetConfig.getExpiryDays())));
     return sameOrConflict(repository.findByIdempotencyKey(key).orElseThrow(), request.userName(), answer);
   }
 
@@ -81,7 +82,7 @@ public class SheetService {
         .orElseThrow(() -> new SheetNotFoundException("シートが見つかりません（" + id + "）。"));
     if (sheet.isExpiredAt(Instant.now())) {
       throw new SheetExpiredException("シートの期限が切れています（" + id + "）。",
-          appConfigService.getConfig().sheetExpiryDays());
+          sheetConfig.getExpiryDays());
     }
     return sheet;
   }
@@ -111,7 +112,7 @@ public class SheetService {
   }
 
   private void checkUserName(String userName) {
-    int max = appConfigService.getConfig().userNameMaxLength();
+    int max = sheetConfig.getUserNameMaxLength();
     if (userName.length() > max) {
       throw new InvalidRequestException("名前が " + userName.length() + " 文字あります。" + max + " 文字までにしてください。");
     }

@@ -6,4 +6,4 @@
 
 ## 前のリリースから上げるとき
 
-`compose.yaml` と `schema/` だけを、新しいものに差し替えてください。`.env`・`config.json`・`surveys/` は残します。
+`compose.yaml` と `schema/` だけを、新しいものに差し替えてください。`.env` と `surveys/` は残します。

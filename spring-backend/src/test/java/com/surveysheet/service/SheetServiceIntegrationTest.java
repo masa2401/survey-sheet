@@ -41,7 +41,6 @@ import com.surveysheet.service.sheet.SheetCsv;
 /** 実際の PostgreSQL（Testcontainers）で、jsonb の列・一意の制約・トランザクションに依存する動きを確かめる */
 @SpringBootTest(properties = {
     "survey.dir=../surveys/skill-sheet",
-    "app.config-file=../config.json",
     "app.public-url=http://localhost:5173",
     "app.gotenberg-url=http://gotenberg:3000" })
 @Import(TestcontainersConfiguration.class)
