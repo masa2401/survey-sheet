@@ -1,8 +1,9 @@
-name: Deploy to Vercel
+name: Deploy site
 
 on:
   push:
     branches: ['deploy']
+    paths-ignore: ['README.md']
   # main に無いワークフローなので、Actions の画面に実行のボタンは出ない（gh workflow run で動かす）
   workflow_dispatch:
 
@@ -16,6 +17,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -26,11 +28,11 @@ jobs:
         run: |
           image=$(sed -n 's/^FROM //p' Dockerfile)
           container=$(docker create "$image")
-          docker cp "$container:/app/app.jar" app.jar
+          docker cp "$container:/app/app.jar" "$RUNNER_TEMP/app.jar"
           docker rm "$container"
-          unzip -q app.jar 'BOOT-INF/classes/static/*' -d jar
-          mkdir site
-          mv jar/BOOT-INF/classes/static site/static
+          unzip -q "$RUNNER_TEMP/app.jar" 'BOOT-INF/classes/static/*' -d "$RUNNER_TEMP/jar"
+          mkdir "$RUNNER_TEMP/site"
+          mv "$RUNNER_TEMP/jar/BOOT-INF/classes/static" "$RUNNER_TEMP/site/static"
 
       # リポジトリもログも公開されるので、バックエンドの URL は秘密の値から入れ、ホスト名だけの表示も伏せる
       - name: Set backend URL
@@ -42,7 +44,7 @@ jobs:
             exit 1
           fi
           echo "::add-mask::${BACKEND_URL#https://}"
-          sed "s|https://backend.invalid|$BACKEND_URL|" vercel.json > site/vercel.json
+          sed "s|https://backend.invalid|$BACKEND_URL|" vercel.json > "$RUNNER_TEMP/site/vercel.json"
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -52,8 +54,19 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@69.10.0
 
-      - name: Deploy
-        working-directory: site
+      # 新しいバックエンドが起動しなければここで止まり、画面も前のリリースのまま残る
+      - name: Deploy backend to Railway
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          docker run --rm -e CI -e RAILWAY_TOKEN \
+            -v "$PWD/Dockerfile:/app/Dockerfile:ro" -v "$PWD/survey:/app/survey:ro" -w /app \
+            ghcr.io/railwayapp/cli:5.91.2 railway up --service survey-sheet | tee "$RUNNER_TEMP/railway.log"
+          # railway up は、途中で通信が切れると、結果が分からないまま 0 で終わることがある
+          grep -q 'Deploy complete' "$RUNNER_TEMP/railway.log"
+
+      - name: Deploy frontend to Vercel
+        working-directory: ${{ runner.temp }}/site
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

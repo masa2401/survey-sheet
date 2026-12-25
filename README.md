@@ -11,37 +11,40 @@ survey-sheet の利用例として公開している、スキルシート作成�
 どちらも、GHCR で公開しているリリースのイメージから作ります。
 
 ```
-deploy ブランチへのプッシュ
-├ GitHub Actions：イメージから画面のファイルを取り出し、Vercel に置く
-└ Railway：イメージに設問の定義を足して動かす
+deploy ブランチへのプッシュ → GitHub Actions
+  1. イメージから画面のファイルを取り出す
+  2. Railway：イメージに設問の定義を足して動かす
+  3. Vercel：2が起動したら、画面のファイルを置く
 
 回答者 → Vercel（画面）─ /api だけ中継 → Railway：survey-sheet ─ PostgreSQL
                                                     └→ gotenberg（内部だけ）
 ```
 
-| ファイル                       | 内容                                                  |
-| ------------------------------ | ----------------------------------------------------- |
-| `Dockerfile`                   | 使うリリースの番号と、設問の定義の追加                |
-| `survey/`                      | 設問の定義と表示設定（`surveys/skill-sheet/` の写し） |
-| `vercel.json`                  | `/api` の中継と、キャッシュの設定（中継先は仮の値）   |
-| `.github/workflows/deploy.yml` | 画面のファイルの取り出しと、Vercel へのデプロイ       |
+| ファイル                            | 内容                                                  |
+| ----------------------------------- | ----------------------------------------------------- |
+| `Dockerfile`                        | 使うリリースの番号と、設問の定義の追加                |
+| `survey/`                           | 設問の定義と表示設定（`surveys/skill-sheet/` の写し） |
+| `vercel.json`                       | `/api` の中継と、キャッシュの設定（中継先は仮の値）   |
+| `.github/workflows/deploy-site.yml` | Railway と Vercel へのデプロイ                        |
 
 ## 新しいリリースに上げる
 
 1. `Dockerfile` の `FROM` の番号を変えて、`deploy` ブランチにプッシュする
-2. Actions の「Deploy to Vercel」と、Railway のデプロイが終わるのを待つ
+2. Actions の「Deploy site」が終わるのを待つ
 3. 公開中のページで、回答・URL 共有・PDF・CSV を確かめる
 
 - リリースの番号の1桁目が変わったときは、`survey/` も新しい形に直す
 - `main` のサンプルの定義の変更は、`survey/` に写すまで反映されない
 - 番号を戻してプッシュすると、画面とバックエンドは前のリリースに戻る。DB の形は戻らない
-- `deploy.yml` で使う actions と Vercel の CLI の番号は、自動では更新されない
+- 新しいバックエンドが起動しなければ、そこで止まり、画面もバックエンドも前のリリースのまま動く
+- `README.md` だけの変更では、デプロイしない
+- `deploy-site.yml` で使う actions と、Vercel・Railway の CLI の番号は、自動では更新されない
 
-画面だけをデプロイし直すときは、次のコマンドを使います。\
+変更なしでデプロイし直すときは、次のコマンドを使います。\
 `main` に無いワークフローなので、Actions の画面に実行のボタンは出ません。
 
 ```bash
-gh workflow run deploy.yml --ref deploy
+gh workflow run deploy-site.yml --ref deploy
 ```
 
 ## Railway の設定
@@ -70,9 +73,8 @@ CHROMIUM_IDLE_SHUTDOWN_TIMEOUT=1m
 
 ### `survey-sheet`
 
-- ソース：このリポジトリの `deploy` ブランチ
-- Watch Paths：`/Dockerfile` と `/survey/**`（ほかのファイルの変更では、デプロイしない）
-- Healthcheck：HTTP で `/`
+- ソース：このリポジトリの `deploy` ブランチ。Railway の自動デプロイは使わず、GitHub Actions が更新する
+- Healthcheck：HTTP で `/`（起動の成否を、これで判定する）
 - 公開の URL のポート：8080
 - 変数
 
@@ -110,10 +112,11 @@ JAVA_TOOL_OPTIONS=-Xms8m -Xmx128m -XX:+UseSerialGC
 | 名前                | 内容                                                |
 | ------------------- | --------------------------------------------------- |
 | `BACKEND_URL`       | Railway の `survey-sheet` の URL（末尾の `/` なし） |
+| `RAILWAY_TOKEN`     | Railway のプロジェクトトークン                      |
 | `VERCEL_TOKEN`      | Vercel のアクセストークン（このプロジェクトに絞る） |
 | `VERCEL_ORG_ID`     | Vercel のチームの ID                                |
 | `VERCEL_PROJECT_ID` | Vercel のプロジェクトの ID                          |
 
 `BACKEND_URL` は、デプロイのときに `vercel.json` の仮の値と置き換えます。\
 直接呼ばれると Vercel の回数制限が効かないので、このリポジトリには書きません。\
-中継先を変えるときは、`BACKEND_URL` を変えてから、画面をデプロイし直します。
+中継先を変えるときは、`BACKEND_URL` を変えてから、デプロイし直します。
