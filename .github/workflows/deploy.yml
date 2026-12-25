@@ -1,0 +1,61 @@
+name: Deploy to Vercel
+
+on:
+  push:
+    branches: ['deploy']
+  # main に無いワークフローなので、Actions の画面に実行のボタンは出ない（gh workflow run で動かす）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # 画面とバックエンドを同じリリースに揃えるため、Railway が動かすイメージから取り出す
+      # バックエンドを別のイメージに替えるときは、このステップを差し替える
+      - name: Extract static files
+        run: |
+          image=$(sed -n 's/^FROM //p' Dockerfile)
+          container=$(docker create "$image")
+          docker cp "$container:/app/app.jar" app.jar
+          docker rm "$container"
+          unzip -q app.jar 'BOOT-INF/classes/static/*' -d jar
+          mkdir site
+          mv jar/BOOT-INF/classes/static site/static
+
+      # リポジトリもログも公開されるので、バックエンドの URL は秘密の値から入れ、ホスト名だけの表示も伏せる
+      - name: Set backend URL
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+        run: |
+          if [[ ! "$BACKEND_URL" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::秘密の値 BACKEND_URL を、https://example.com の形（末尾の / なし）で登録してください。"
+            exit 1
+          fi
+          echo "::add-mask::${BACKEND_URL#https://}"
+          sed "s|https://backend.invalid|$BACKEND_URL|" vercel.json > site/vercel.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@69.10.0
+
+      - name: Deploy
+        working-directory: site
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel deploy --prod --yes
