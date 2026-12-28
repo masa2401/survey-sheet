@@ -1,6 +1,6 @@
 # ビルドの context はリポジトリ直下（pom.xml が ../schema を取り込み、画面もビルドするため）
 # 画面と JAR は CPU アーキテクチャに依存しないため、複数アーキテクチャのイメージを作成する場合も、ビルドは1回だけ行う
-FROM --platform=$BUILDPLATFORM node:24.16.0-alpine AS web
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine AS web
 WORKDIR /web
 
 COPY vue-frontend/package.json vue-frontend/package-lock.json ./
