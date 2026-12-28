@@ -15,13 +15,13 @@ const store = useAnswerStore()
 const t = useTexts()
 const { visitSurvey } = useNavigation()
 
-// 読み込みに失敗したときは App.vue が失敗の画面を出すので、この画面では定義がある
+// 定義の読み込みに失敗した場合は App.vue がエラー画面を表示するため、このページでは定義が必ず存在する
 const definition = getDefinition()!
 const { banner, heading } = definition.display.top
 const selectableGroups = definition.survey.groups.filter((group) => group.selectable)
 const hasAlwaysShownGroups = definition.survey.groups.some((group) => !group.selectable)
 
-// 一文は、TOP を開いたこの1回だけ出す
+// バージョンが変わったことを伝えるメッセージは、1回だけ表示する
 const showVersionReset = wasReset()
 clearReset()
 
@@ -35,9 +35,9 @@ const canStart = computed<boolean>(() => hasAlwaysShownGroups || store.selectedG
 
 const checkboxes = useTemplateRef<HTMLInputElement[]>('checkboxes')
 
-// 押せない開始ボタンを押したときは、選ぶ場所を示す
+// 開始できない状態で開始ボタンが押された場合は、最初のカードにフォーカスを移し、選ぶ場所を示す
 const focusFirstCard = (): void => {
-  // focusVisible は TypeScript の DOM の型にまだ無いので、引数の型に合わせて渡す
+  // focusVisible は TypeScript の DOM の型定義にまだ無いため、引数の型にキャストして渡す
   checkboxes.value?.[0]?.focus({ focusVisible: true } as Parameters<HTMLElement['focus']>[0])
 }
 </script>

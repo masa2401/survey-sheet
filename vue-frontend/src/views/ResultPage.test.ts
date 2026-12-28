@@ -113,7 +113,7 @@ describe('ResultPage', () => {
 
   // ─── 自分の結果 ────────────────────────────────────────────────
 
-  it('自分の回答は、組み立ての API に番号と値だけを送って表示する', async () => {
+  it('自分の回答は、プレビューの API に番号と値だけを送信して表示する', async () => {
     renderPage()
     expect(screen.getByRole('status')).toBeInTheDocument()
     await waitForReady()
@@ -142,14 +142,14 @@ describe('ResultPage', () => {
     expect(items[1]).toMatch(/制作A\s*★★★★★\s*\(5\/5\)/)
   })
 
-  it('名前が無いときは、見出しを Guest にする', async () => {
+  it('名前が無い場合、見出しを Guest にする', async () => {
     renderPage({ userName: '' })
     await waitForReady()
 
     expect(screen.getByRole('heading', { name: 'Guestのアンケート' })).toBeInTheDocument()
   })
 
-  it('名前を確定すると、ストアと見出しに入る', async () => {
+  it('名前を確定すると、ストアと見出しに反映する', async () => {
     const user = userEvent.setup()
     renderPage()
     await waitForReady()
@@ -160,7 +160,7 @@ describe('ResultPage', () => {
     expect(screen.getByRole('heading', { name: '山田太郎のアンケート' })).toBeInTheDocument()
   })
 
-  it('保存の直前に入力中の名前を確定し、保存できたら名前を固定する', async () => {
+  it('保存の直前に入力中の名前を確定し、保存の完了後に名前を固定する', async () => {
     const user = userEvent.setup()
     renderPage()
     await waitForReady()
@@ -173,7 +173,7 @@ describe('ResultPage', () => {
     expect(lock).toHaveBeenCalledOnce()
   })
 
-  it('「修正する」を押すと、アンケートページへ移る', async () => {
+  it('「修正する」を押すと、アンケートページへ遷移する', async () => {
     const user = userEvent.setup()
     renderPage()
     await waitForReady()
@@ -183,7 +183,7 @@ describe('ResultPage', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe(ROUTES.SURVEY))
   })
 
-  it('組み立てに失敗したら、結果の代わりに「再読み込み」だけの失敗の画面を出す', async () => {
+  it('プレビューの取得に失敗した場合、結果の代わりに「再読み込み」だけのエラー画面を表示する', async () => {
     vi.spyOn(apiUtils, 'previewSheet').mockResolvedValue({ status: 'error' })
     renderPage()
 
@@ -195,7 +195,7 @@ describe('ResultPage', () => {
     ])
   })
 
-  it('バージョンが違ったら、新しい定義で読み込み直し、失敗の画面は出さない', async () => {
+  it('バージョンが異なる場合、新しい定義で再読み込みし、エラー画面は表示しない', async () => {
     vi.spyOn(apiUtils, 'previewSheet').mockResolvedValue({ status: 'versionMismatch' })
     renderPage()
 
@@ -205,7 +205,7 @@ describe('ResultPage', () => {
 
   // ─── 共有リンクで開いた結果 ────────────────────────────────────
 
-  it('共有リンクでは、保存したシートの名前と回答を表示し、閲覧者の回答は変えない', async () => {
+  it('共有リンクでは、保存したシートの名前と回答を表示し、閲覧者の回答は変更しない', async () => {
     await openShared()
     renderPage()
     await waitForReady()
@@ -217,7 +217,7 @@ describe('ResultPage', () => {
     expect(useAnswerStore()).toMatchObject(ANSWER)
   })
 
-  it('共有リンクでは、名前の編集・共有・修正を出さず、「自分もアンケートに答える」で TOP へ移る', async () => {
+  it('共有リンクでは、名前の編集・共有・修正を表示せず、「自分もアンケートに答える」で TOP へ遷移する', async () => {
     await openShared()
     const user = userEvent.setup()
     renderPage()
@@ -240,7 +240,7 @@ describe('ResultPage', () => {
     ],
     [{ status: 'notFound' } as const, 'リンクが見つかりません', /存在しないか、削除された/],
     [{ status: 'error' } as const, '読み込みに失敗しました', /時間をおいて再度お試しください/],
-  ])('共有リンクの読み出しが %o なら、理由を出し、TOP へ戻れる', async (result, title, message) => {
+  ])('共有リンクの取得が %o の場合、理由を表示し、TOP へ戻れる', async (result, title, message) => {
     await openShared()
     vi.spyOn(apiUtils, 'fetchSheet').mockResolvedValue(result)
     const user = userEvent.setup()
@@ -253,9 +253,9 @@ describe('ResultPage', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe(ROUTES.TOP))
   })
 
-  // ─── PDF の生成への合図 ────────────────────────────────────────
+  // ─── Gotenberg 向けの属性 ──────────────────────────────────────
 
-  it('グループのアイコンを読み終えてから、PDF の準備ができた印を付ける', async () => {
+  it('グループのアイコンの読み込みが終わってから、data-pdf-ready を付与する', async () => {
     let finishLoading!: () => void
     vi.mocked(waitForImages).mockReturnValue(
       new Promise((resolve) => {
@@ -273,7 +273,7 @@ describe('ResultPage', () => {
     await waitFor(() => expect(container.querySelector('[data-pdf-ready]')).not.toBeNull())
   })
 
-  it('読み出しに失敗したら、PDF の生成に失敗の印を付ける', async () => {
+  it('シートの取得に失敗した場合、data-pdf-error を付与する', async () => {
     vi.spyOn(apiUtils, 'fetchSheet').mockResolvedValue({ status: 'error' })
     await openShared()
     const { container } = renderPage()

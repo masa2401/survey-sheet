@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 class IconSchemaTest {
 
   @Test
-  @DisplayName("icons.schema.json の一覧は、アプリに含めた Font Awesome の SVG と一致する")
+  @DisplayName("icons.schema.json の一覧は、アプリに同梱した Font Awesome の SVG と一致する")
   void matchesBundledIcons() throws IOException, URISyntaxException {
     JsonNode schema = JsonMapper.builder().build().readTree(Files.readString(Path.of("../schema/icons.schema.json")));
     List<String> names = schema.path("enum").valueStream().map(JsonNode::stringValue).toList();

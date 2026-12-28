@@ -46,11 +46,11 @@ public class SheetService {
     this.jsonMapper = jsonMapper;
   }
 
-  /** 版を確かめ、定義と照合して文言つきの回答を作る。組み立てと保存で、この1つの処理を使う */
+  /** バージョンを確認し、定義と照合して文言つきの回答を作る。プレビューと保存の両方で使う */
   public Answer assemble(String version, List<GroupRequest> groups) {
     Definition definition = definitionService.getDefinition();
     if (!definition.version().equals(version)) {
-      throw new VersionMismatchException("定義の版が変わっています（送られた版：" + version + "）。");
+      throw new VersionMismatchException("定義のバージョンが変わっています（送信されたバージョン：" + version + "）。");
     }
     return AnswerAssembler.assemble(definition.survey(), groups);
   }
@@ -75,7 +75,7 @@ public class SheetService {
     return sameOrConflict(repository.findByIdempotencyKey(key).orElseThrow(), request.userName(), answer);
   }
 
-  /** シートの有無と期限を確かめる。読み出し・PDF の状態・ダウンロードで、この1つの処理を使う */
+  /** シートの有無と期限を確認する。シートの取得・PDF の状態の取得・ダウンロードのすべてで使う */
   @Transactional(readOnly = true)
   public Sheet findActiveSheet(UUID id) {
     Sheet sheet = repository.findById(id)
@@ -87,7 +87,7 @@ public class SheetService {
     return sheet;
   }
 
-  /** ファイル名の日付は、コンテナの時間帯（TZ）で決める */
+  /** ファイル名の日付は、コンテナのタイムゾーン（TZ）に従う */
   public SheetCsv csv(UUID id) {
     Sheet sheet = findActiveSheet(id);
     return SheetCsv.of(sheet.getUserName(), sheet.getAnswer(), definitionService.getDefinition().display(),
@@ -107,8 +107,8 @@ public class SheetService {
     if (sheet.getUserName().equals(userName) && sheet.getAnswer().equals(answer)) {
       return sheet;
     }
-    log.warn("同じ冪等キーで、保存したシートと中身の違うリクエストが届きました（冪等キー：{}）", sheet.getIdempotencyKey());
-    throw new IdempotencyKeyConflictException("同じ冪等キーで、名前か回答の違うシートが保存されています。");
+    log.warn("同じ冪等キーで、保存済みのシートと内容が異なるリクエストを受信しました（冪等キー：{}）", sheet.getIdempotencyKey());
+    throw new IdempotencyKeyConflictException("同じ冪等キーで、名前または回答が異なるシートが保存されています。");
   }
 
   private void checkUserName(String userName) {

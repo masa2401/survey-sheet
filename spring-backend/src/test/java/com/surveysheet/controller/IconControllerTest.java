@@ -30,7 +30,7 @@ class IconControllerTest {
   private IconService service;
 
   @Test
-  @DisplayName("GET /api/icons/{style}/{fileName} - SVG を返し、スクリプトを動かさないヘッダーを付ける")
+  @DisplayName("GET /api/icons/{style}/{fileName} - SVG を、スクリプトの実行を防ぐヘッダー付きで返す")
   void returnsSvg() throws Exception {
     when(service.read("solid", "laptop.svg")).thenReturn(Optional.of(SVG.getBytes(StandardCharsets.UTF_8)));
 
@@ -43,7 +43,7 @@ class IconControllerTest {
   }
 
   @Test
-  @DisplayName("GET /api/icons/{style}/{fileName} - 読めないファイルは 404")
+  @DisplayName("GET /api/icons/{style}/{fileName} - SVG が無い場合、404 を返す")
   void returnsNotFound() throws Exception {
     when(service.read("solid", "missing.svg")).thenReturn(Optional.empty());
 

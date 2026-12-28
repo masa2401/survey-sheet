@@ -13,7 +13,7 @@ interface Props {
   label: string
   checked: boolean
   value?: number | null
-  /** 送信時に指摘され、いまも評価が未選択か */
+  /** 送信時にエラーになり、現在も評価が未選択かどうか */
   invalid?: boolean
 }
 

@@ -24,12 +24,12 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 定義ファイルのバイト列を、JSON として読む（BOM の除去・UTF-8 の確認・キーの重複の確認を含む） */
+/** 定義ファイルのバイト列を、JSON として読み込む（BOM の除去・UTF-8 の確認・キーの重複の確認を含む） */
 final class DefinitionFileParser {
 
   private static final byte[] BOM = { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
 
-  // Spring Boot 全体の JsonMapper は変えず、定義ファイル専用に作る
+  // Spring Boot 全体の JsonMapper は変更せず、定義ファイル専用に作る
   private final JsonMapper mapper = JsonMapper.builder()
       .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
       .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
@@ -50,7 +50,7 @@ final class DefinitionFileParser {
     return bytes;
   }
 
-  /** 読めなかったときは、errors に足して null を返す */
+  /** 読み込めなかった場合は、errors に追加して null を返す */
   JsonNode parse(String file, byte[] bytes, List<DefinitionError> errors) {
     byte[] content = stripBom(bytes);
     String text = decodeUtf8(file, content, errors);
@@ -82,7 +82,7 @@ final class DefinitionFileParser {
       result = decoder.flush(out);
     }
     if (result.isError()) {
-      // 正しく読めた所までの文字から、行と列を数える
+      // 正しくデコードできた範囲の文字から、行と列を求める
       String before = new String(content, 0, in.position(), StandardCharsets.UTF_8);
       int lineStart = before.lastIndexOf('\n') + 1;
       int line = (int) before.chars().filter(c -> c == '\n').count() + 1;
@@ -106,7 +106,7 @@ final class DefinitionFileParser {
       return DefinitionError.at(file, place, "同じキーが重複して書かれています。");
     }
     return DefinitionError.at(file, place,
-        "JSON として読み込めません。カンマの過不足や、括弧・引用符の閉じ忘れがないか確かめてください。");
+        "JSON として読み込めません。カンマの過不足や、括弧・引用符の閉じ忘れがないか確認してください。");
   }
 
   private static String pathOf(TokenStreamContext context) {

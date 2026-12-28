@@ -11,7 +11,7 @@ interface Props {
   initialName: string
   /** 現在表示すべき名前。store.userNameの変更にリアクティブに追従する */
   displayName: string
-  /** 名前の後ろに続く見出しの文 */
+  /** 名前の後ろに続く見出しの文言 */
   suffix: string
 }
 
@@ -39,7 +39,7 @@ const {
   onCommit: (name) => emit('commit', name),
 })
 
-// シートを保存する操作は共有メニューにあるので、確定と固定は親から呼ぶ
+// シートの保存は共有メニューで行うため、名前の確定と固定は親コンポーネントから呼び出す
 defineExpose({ commitDraft, lock })
 
 /**
@@ -63,11 +63,11 @@ const handleNameFocus = (): void => cancelNameCommit()
 
 const handleNameBlur = (): void => requestNameCommit()
 
-/** 日本語入力の変換を確定する Enter か。Safari は変換が終わってから keydown を送るので、keyCode も見る */
+/** 日本語入力の変換を確定する Enter かどうか。Safari は変換の終了後に keydown を発火するため、keyCode も確認する */
 const isComposingKey = (event: KeyboardEvent): boolean => event.isComposing || event.keyCode === 229
 
 const handleNameKeydown = (event: KeyboardEvent): void => {
-  // 変換の途中でフォーカスを外すと、Mac の Chrome で確定した文字が2回入る
+  // 変換中にフォーカスを外すと、Mac の Chrome では確定した文字が二重に入力される
   if (event.key !== 'Enter' || isComposingKey(event)) return
   event.preventDefault()
   ;(event.target as HTMLInputElement).blur()

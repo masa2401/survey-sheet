@@ -32,7 +32,7 @@ describe('usePdfStatus', () => {
     vi.useRealTimers()
   })
 
-  // `onUnmounted` で後片付けを登録するため、コンポーネントの setup の中で呼ぶ
+  // `onUnmounted` でクリーンアップを登録するため、コンポーネントの setup の中で呼ぶ
   const mountPdfStatus = () => {
     let api!: UsePdfStatusReturn
     const { unmount } = render({
@@ -44,7 +44,7 @@ describe('usePdfStatus', () => {
     return { unmount, ...api }
   }
 
-  /** PDF を頼み、最初の状態の確認が返るまで進める */
+  /** PDF の生成をリクエストし、最初の状態の確認が完了するまで進める */
   const mountAndRequest = async () => {
     const pdf = mountPdfStatus()
     void pdf.request()
@@ -54,7 +54,7 @@ describe('usePdfStatus', () => {
 
   // ─── 開始 ─────────────────────────────────────────────────────
 
-  it('頼むまでは、保存も状態の確認もしない', async () => {
+  it('リクエストするまでは、保存も状態の確認もしない', async () => {
     const { state } = mountPdfStatus()
     await advance(FAST_INTERVAL_MS)
 
@@ -63,7 +63,7 @@ describe('usePdfStatus', () => {
     expect(fetchPdfStatus).not.toHaveBeenCalled()
   })
 
-  it('頼むとすぐに generating になり、保存が済んだら待たずに状態を確かめる', async () => {
+  it('リクエストするとすぐに generating になり、保存の完了後は待たずに状態を確認する', async () => {
     const { state, request } = mountPdfStatus()
 
     void request()
@@ -74,7 +74,7 @@ describe('usePdfStatus', () => {
     expect(fetchPdfStatus).toHaveBeenCalledExactlyOnceWith('sheet-1')
   })
 
-  it('保存に失敗したら error になり、状態は確かめない', async () => {
+  it('保存に失敗した場合、error になり、状態は確認しない', async () => {
     save.mockResolvedValue(null)
     const { state } = await mountAndRequest()
 
@@ -82,7 +82,7 @@ describe('usePdfStatus', () => {
     expect(fetchPdfStatus).not.toHaveBeenCalled()
   })
 
-  it('処理中に続けて頼んでも、最初からやり直さない', async () => {
+  it('処理中に再度リクエストしても、最初からやり直さない', async () => {
     const { request, progress } = await mountAndRequest()
     await advance(SLOW_THRESHOLD_MS / 2)
 
@@ -95,7 +95,7 @@ describe('usePdfStatus', () => {
 
   // ─── 完了 ─────────────────────────────────────────────────────
 
-  it('できたらダウンロードを1回だけ始め、2秒後に、もう一度頼める状態へ戻る', async () => {
+  it('生成が完了するとダウンロードを1回だけ開始し、2秒後に、再度リクエストできる状態へ戻る', async () => {
     vi.mocked(fetchPdfStatus).mockResolvedValue('ready')
     const { state, request } = await mountAndRequest()
 
@@ -112,7 +112,7 @@ describe('usePdfStatus', () => {
     expect(onReady).toHaveBeenCalledTimes(2)
   })
 
-  it('すぐにできたら、20秒を過ぎても slow や error に変わらない', async () => {
+  it('すぐに生成が完了した場合、20秒を過ぎても slow や error に変わらない', async () => {
     vi.mocked(fetchPdfStatus).mockResolvedValue('ready')
     const { state } = await mountAndRequest()
 
@@ -121,9 +121,9 @@ describe('usePdfStatus', () => {
     expect(state.value).toBe('idle')
   })
 
-  // ─── 待つ間 ───────────────────────────────────────────────────
+  // ─── 待機中 ───────────────────────────────────────────────────
 
-  it('generating の間は2秒ごとに確かめる', async () => {
+  it('generating の間は2秒ごとに状態を確認する', async () => {
     await mountAndRequest()
 
     await advance(FAST_INTERVAL_MS - 1)
@@ -133,7 +133,7 @@ describe('usePdfStatus', () => {
     expect(fetchPdfStatus).toHaveBeenCalledTimes(2)
   })
 
-  it('進み具合は、頼んだ時刻からの経過時間に応じて 0 から 100 まで進む', async () => {
+  it('進捗は、リクエストした時刻からの経過時間に応じて 0 から 100 まで進む', async () => {
     const { progress } = await mountAndRequest()
     expect(progress.value).toBe(0)
 
@@ -155,7 +155,7 @@ describe('usePdfStatus', () => {
     expect(fetchPdfStatus).toHaveBeenCalledTimes(count + 1)
   })
 
-  it('60秒を過ぎてもできなければ error になり、確かめるのをやめる', async () => {
+  it('60秒を過ぎても完了しない場合、error になり、状態の確認をやめる', async () => {
     const { state } = await mountAndRequest()
 
     await advance(TIMEOUT_MS)
@@ -184,7 +184,7 @@ describe('usePdfStatus', () => {
     expect(state.value).toBe('error')
   })
 
-  it('一時的な不調は、3回続いたら error になる', async () => {
+  it('一時的なエラーは、3回続くと error になる', async () => {
     vi.mocked(fetchPdfStatus).mockResolvedValue('unavailable')
     const { state } = await mountAndRequest()
 
@@ -195,7 +195,7 @@ describe('usePdfStatus', () => {
     expect(state.value).toBe('error')
   })
 
-  it('一時的な不調の回数は、続かなければ数え直す', async () => {
+  it('一時的なエラーが途切れた場合、回数を数え直す', async () => {
     vi.mocked(fetchPdfStatus)
       .mockResolvedValueOnce('unavailable')
       .mockResolvedValueOnce('unavailable')
@@ -210,7 +210,7 @@ describe('usePdfStatus', () => {
     expect(state.value).toBe('ready')
   })
 
-  it('失敗の後に頼むと、保存からやり直し、進み具合も 0 に戻る', async () => {
+  it('失敗後に再度リクエストすると、保存からやり直し、進捗も 0 に戻る', async () => {
     const { state, progress, request } = await mountAndRequest()
     await advance(TIMEOUT_MS)
     expect(state.value).toBe('error')
@@ -225,7 +225,7 @@ describe('usePdfStatus', () => {
 
   // ─── 遅れて返った応答 ─────────────────────────────────────────
 
-  it('打ち切った後に返った応答では、ダウンロードを始めない', async () => {
+  it('タイムアウト後に返った応答では、ダウンロードを開始しない', async () => {
     let resolveStatus!: (status: 'ready') => void
     vi.mocked(fetchPdfStatus).mockReturnValue(
       new Promise((resolve) => {
@@ -242,7 +242,7 @@ describe('usePdfStatus', () => {
     expect(onReady).not.toHaveBeenCalled()
   })
 
-  it('保存を待つ間にページを離れたら、状態を確かめない', async () => {
+  it('保存の完了を待つ間にページを離れた場合、状態を確認しない', async () => {
     let resolveSave!: (sheet: typeof SHEET) => void
     save.mockReturnValue(
       new Promise((resolve) => {
@@ -258,7 +258,7 @@ describe('usePdfStatus', () => {
     expect(fetchPdfStatus).not.toHaveBeenCalled()
   })
 
-  it('ページを離れたら、状態の確認も時間の計測も止まる', async () => {
+  it('ページを離れると、状態の確認も時間の計測も止まる', async () => {
     const { unmount } = await mountAndRequest()
 
     unmount()

@@ -45,8 +45,8 @@ import com.surveysheet.service.definition.Definition;
 import com.surveysheet.service.pdf.PdfRenderer;
 
 /**
- * 描画役だけを差し替え、実際の PostgreSQL と待ち行列で、依頼から保存までの流れを確かめる。
- * 同時に頼む数 1・待ち行列 1 にして、1件目を止めておけば、2件目は待ち、3件目はあふれるようにしている
+ * 描画役だけをモックに差し替え、実際の PostgreSQL とキューで、リクエストから保存までの流れを検証する。
+ * 同時リクエスト数とキューの上限を 1 にし、1件目の描画を止めている間は、2件目がキューで待ち、3件目が拒否されるようにしている
  */
 @SpringBootTest(properties = {
     "survey.dir=../surveys/skill-sheet",
@@ -77,7 +77,7 @@ class SheetPdfServiceIntegrationTest {
 
   private final CountDownLatch release = new CountDownLatch(1);
 
-  // テストが途中で失敗しても、止めた描画を残さない
+  // テストが途中で失敗した場合も、止めている描画を終了させる
   @AfterEach
   void releaseRenderer() {
     release.countDown();
@@ -98,7 +98,7 @@ class SheetPdfServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("保存のコミットの後に描画を頼み、完成したら ready になって、PDF をダウンロードできる")
+  @DisplayName("保存のコミット後に描画をリクエストし、完了すると ready になり、PDF をダウンロードできる")
   void generatesPdfAfterCommit() throws Exception {
     AtomicBoolean committed = new AtomicBoolean();
     when(renderer.render(anyString())).thenAnswer(invocation -> {
@@ -119,7 +119,7 @@ class SheetPdfServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("描画に失敗したら failed になり、PDF は無い。同じ API で頼み直せる")
+  @DisplayName("描画に失敗した場合、failed になり、PDF は保存されない。同じ API で再試行できる")
   void failsAndRetries() throws Exception {
     UUID key = UUID.randomUUID();
     when(renderer.render(anyString())).thenThrow(new IllegalStateException("描画できない"));
@@ -136,7 +136,7 @@ class SheetPdfServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("生成中は generating を返し、二重に頼まない。完成した後も頼み直さない")
+  @DisplayName("生成中は generating を返し、重複してリクエストしない。完了後も再度リクエストしない")
   void requestsOnlyOnce() throws Exception {
     UUID key = UUID.randomUUID();
     holdRenderer();
@@ -153,7 +153,7 @@ class SheetPdfServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("待ち行列が満杯なら、描画を頼まずに failed にする")
+  @DisplayName("キューが満杯の場合、描画をリクエストせずに failed にする")
   void rejectsWhenQueueIsFull() throws Exception {
     holdRenderer();
 
@@ -170,7 +170,7 @@ class SheetPdfServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("PDF を一度も頼んでいないシートは failed で、ダウンロードは PDF が無いと断る")
+  @DisplayName("PDF の生成を一度もリクエストしていない場合、状態は failed になり、ダウンロードは PdfNotReadyException を投げる")
   void notRequested() {
     Sheet sheet = sheetService.save(request(UUID.randomUUID()));
 
@@ -179,7 +179,7 @@ class SheetPdfServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("期限切れのシートは、状態もダウンロードも断る")
+  @DisplayName("期限切れのシートの場合、状態の取得もダウンロードも拒否する")
   void rejectsExpiredSheet() throws Exception {
     when(renderer.render(anyString())).thenReturn(PDF);
     Sheet sheet = service.request(request(UUID.randomUUID()));
@@ -192,7 +192,7 @@ class SheetPdfServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("シートを定期削除で消すと、PDF の行も一緒に消える")
+  @DisplayName("定期削除でシートを削除すると、PDF の行も削除される")
   void deletesPdfWithSheet() throws Exception {
     when(renderer.render(anyString())).thenReturn(PDF);
     Sheet sheet = service.request(request(UUID.randomUUID()));
@@ -208,7 +208,7 @@ class SheetPdfServiceIntegrationTest {
     Instant deadline = Instant.now().plusSeconds(5);
     while (service.status(id) != expected) {
       if (Instant.now().isAfter(deadline)) {
-        fail("5秒待っても " + expected + " になりませんでした（今：" + service.status(id) + "）");
+        fail("5秒待っても " + expected + " になりませんでした（現在：" + service.status(id) + "）");
       }
       Thread.sleep(20);
     }

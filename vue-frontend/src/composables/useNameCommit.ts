@@ -62,7 +62,7 @@ export const useNameCommit = (initialName: string, options: UseNameCommitOptions
     phase.value = 'inputting'
   }
 
-  /** 入力中・確定待ちの名前を、待たずに確定する。空欄なら何もしない */
+  /** 入力中・確定待ちの名前を、待ち時間なしで確定する。空欄の場合は何もしない */
   const commitDraft = (): void => {
     if (phase.value !== 'inputting' && phase.value !== 'confirming') return
     if (!draft.value.trim()) return
@@ -70,7 +70,7 @@ export const useNameCommit = (initialName: string, options: UseNameCommitOptions
     finalizeCommit()
   }
 
-  /** 編集の猶予の途中でも固定する。確定していない入力は、最後に確定した名前に戻す */
+  /** 再編集できる時間の途中でも固定する。確定していない入力は、最後に確定した名前に戻す */
   const lock = (): void => {
     confirmTimeout.stop()
     lockTimeout.stop()

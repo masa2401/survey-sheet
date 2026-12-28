@@ -67,7 +67,7 @@ describe('SurveyPage', () => {
 
   // ─── 表示 ────────────────────────────────────────────────────
 
-  it('案内に尺度の名前を入れ、凡例を出す', () => {
+  it('案内に尺度の名前を含め、凡例を表示する', () => {
     renderPage()
 
     expect(
@@ -76,19 +76,19 @@ describe('SurveyPage', () => {
     expect(screen.getByText('★★★★★： 高い')).toBeInTheDocument()
   })
 
-  it('全員が回答するグループは、選ばなくても出す', () => {
+  it('全員が回答するグループは、選ばなくても表示する', () => {
     renderPage()
 
     expect(groupHeadings()).toEqual(['共通'])
   })
 
-  it('選んだグループを、選んだ順ではなく定義の順に出す', () => {
+  it('選んだグループを、選んだ順ではなく定義の順に表示する', () => {
     renderPage({ selectedGroupIds: ['second', 'first'] })
 
     expect(groupHeadings()).toEqual(['共通', '選べるグループ1', '選べるグループ2'])
   })
 
-  it('アイコンの URL があるグループだけ、見出しにアイコンを出す', () => {
+  it('アイコンの URL があるグループだけ、見出しにアイコンを表示する', () => {
     const { container } = renderPage({ selectedGroupIds: ['first', 'second'] })
 
     const icons = container.querySelectorAll<HTMLElement>('[data-slot="survey-icon"]')
@@ -100,7 +100,7 @@ describe('SurveyPage', () => {
 
   // ─── 送信 ────────────────────────────────────────────────────
 
-  it('回答が1件も無ければ移らず、回答が無いエラーを出す', async () => {
+  it('回答が1件も無い場合は遷移せず、回答が無いことを示すエラーを表示する', async () => {
     const user = userEvent.setup()
     renderPage()
 
@@ -110,7 +110,7 @@ describe('SurveyPage', () => {
     expect(router.currentRoute.value.path).toBe(ROUTES.SURVEY)
   })
 
-  it('評価が未選択の項目があれば移らず、エラーと警告を出し、送信のボタンを押せない形にする', async () => {
+  it('評価が未選択の項目がある場合は遷移せず、エラーと警告を表示し、送信ボタンを無効にする', async () => {
     const user = userEvent.setup()
     renderPage({ checkedItems: { [TOOL_A]: null } })
 
@@ -126,7 +126,7 @@ describe('SurveyPage', () => {
     expect(router.currentRoute.value.path).toBe(ROUTES.SURVEY)
   })
 
-  it('評価を選んでから送れば、結果ページへ移る', async () => {
+  it('評価を選んでから送信すると、結果ページへ遷移する', async () => {
     const user = userEvent.setup()
     renderPage({ checkedItems: { [TOOL_A]: 3 } })
 
@@ -135,7 +135,7 @@ describe('SurveyPage', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe(ROUTES.RESULT))
   })
 
-  it('エラーの後に評価を選ぶと、エラーが消えて送信のボタンを押せるようになる', async () => {
+  it('エラーの後に評価を選ぶと、エラーが消えて送信ボタンが有効になる', async () => {
     const user = userEvent.setup()
     renderPage({ checkedItems: { [TOOL_A]: null } })
     await submit(user)
@@ -149,7 +149,7 @@ describe('SurveyPage', () => {
     )
   })
 
-  it('回答が無いエラーの後にチェックを入れると、そのエラーが消え、新しいエラーも出ない', async () => {
+  it('回答が無いエラーの後にチェックを入れると、そのエラーが消え、新しいエラーも表示しない', async () => {
     const user = userEvent.setup()
     renderPage()
     await submit(user)

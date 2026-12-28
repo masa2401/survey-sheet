@@ -2,7 +2,7 @@
 name: survey-sheet
 
 services:
-  # app という名前は、Chromium が .app のドメインとして https に変えて開くので使わない
+  # app という名前は、Chromium が .app ドメインとして https で開いてしまうため使わない
   survey-sheet:
     image: &image survey-sheet:local
     restart: unless-stopped
@@ -56,18 +56,18 @@ services:
       timeout: 5s
       retries: 5
 
-  # ポートは外に出さず、survey-sheet だけが http://gotenberg:3000 で呼ぶ
+  # ポートは公開せず、survey-sheet だけが http://gotenberg:3000 で接続する
   gotenberg:
     image: gotenberg/gotenberg:9.12.0-chromium
     restart: unless-stopped
     mem_limit: ${GOTENBERG_MEMORY:-768m}
-    # compose の中の名前はプライベートなアドレスなので、開いてよい URL として明示する
+    # compose のサービス名はプライベートアドレスに解決されるため、アクセスを許可する URL として明示する
     command:
       - gotenberg
       - '--chromium-allow-list=^http://survey-sheet:8080/.*'
       - '--chromium-allow-list=^https://fonts\.(googleapis|gstatic)\.com/.*'
 
-  # 検証コマンド（docker compose run --rm validate）。プロファイルを付けて、up では起動しないようにする
+  # 検証コマンド（docker compose run --rm validate）。プロファイルを指定し、up では起動しないようにする
   validate:
     profiles: [tools]
     image: *image

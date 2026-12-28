@@ -19,7 +19,7 @@ const store = useAnswerStore()
 const t = useTexts()
 const { visitResult } = useNavigation()
 
-// 読み込みに失敗したときは App.vue が失敗の画面を出すので、この画面では定義がある
+// 定義の読み込みに失敗した場合は App.vue がエラー画面を表示するため、このページでは定義が必ず存在する
 const definition = getDefinition()!
 
 /** 全員が回答するグループと、TOP で選んだグループ。並びは定義の順 */
@@ -102,14 +102,12 @@ const handleSubmit = async (): Promise<void> => {
       </Card>
     </section>
 
-    <!-- バリデーションエラー表示 -->
     <ValidationAlert :errors="validationErrors">
       <template #description>
         <p>{{ t.survey.levelRequiredDescription }}</p>
       </template>
     </ValidationAlert>
 
-    <!-- 回答0件エラー表示 -->
     <ValidationAlert
       :errors="[]"
       :show="noAnswersError"

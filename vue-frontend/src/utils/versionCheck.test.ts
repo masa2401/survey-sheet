@@ -5,7 +5,7 @@ import type { Definition } from '@/types'
 
 vi.mock('@/utils/definition', () => ({ getDefinition: vi.fn() }))
 
-// 戻したことの印はモジュールの変数に残るので、テストごとにストアと一緒に読み込み直す
+// 初期値に戻したことを示すフラグはモジュールの変数に残るため、テストごとにストアと一緒に再読み込みする
 const importFresh = async (definition: Definition | null) => {
   const { createPinia, setActivePinia } = await import('pinia')
   const { getDefinition } = await import('@/utils/definition')
@@ -21,7 +21,7 @@ describe('versionCheck', () => {
     vi.resetModules()
   })
 
-  it('保存してある版が今の版と同じなら、何も戻さない', async () => {
+  it('保存されたバージョンが現在の定義と同じ場合、何も初期値に戻さない', async () => {
     const { store, checkVersion, wasReset } = await importFresh(testDefinition)
     store.setUserName('山田')
 
@@ -31,7 +31,7 @@ describe('versionCheck', () => {
     expect(wasReset()).toBe(false)
   })
 
-  it('保存してある版が違えば、名前を含めて初期値に戻し、戻したことの印を立てる', async () => {
+  it('保存されたバージョンが現在の定義と異なる場合、名前を含めて初期値に戻し、フラグを設定する', async () => {
     const { store, checkVersion, wasReset } = await importFresh(testDefinition)
     store.setUserName('山田')
     store.setGroupSelected('first', true)
@@ -45,7 +45,7 @@ describe('versionCheck', () => {
     expect(wasReset()).toBe(true)
   })
 
-  it('使っている途中でバージョンが変わったら、ページを読み込み直し、次の確認で初期値に戻す', async () => {
+  it('使用中にバージョンが変わった場合、ページを再読み込みし、次の確認で初期値に戻す', async () => {
     const reload = vi.fn()
     vi.stubGlobal('location', { ...window.location, reload })
     const { store, checkVersion, wasReset, restartWithNewVersion } =
@@ -61,7 +61,7 @@ describe('versionCheck', () => {
     expect(wasReset()).toBe(true)
   })
 
-  it('印は clearReset で下ろせる', async () => {
+  it('clearReset を呼ぶと、フラグを解除する', async () => {
     const { store, checkVersion, wasReset, clearReset } = await importFresh(testDefinition)
     store.version = 'old-version'
     checkVersion()
@@ -71,7 +71,7 @@ describe('versionCheck', () => {
     expect(wasReset()).toBe(false)
   })
 
-  it('定義の読み込みに失敗したときは、何もしない', async () => {
+  it('定義の読み込みに失敗した場合、何もしない', async () => {
     const { store, checkVersion, wasReset } = await importFresh(null)
     store.setUserName('山田')
     store.version = 'old-version'

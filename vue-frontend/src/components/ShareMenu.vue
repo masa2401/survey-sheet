@@ -42,7 +42,7 @@ const {
   request: requestPdf,
 } = usePdfStatus(save, startDownload)
 
-// CSV と同じく、「ダウンロード完了」を見せ終えたらメニューを閉じる
+// CSV と同様に、「ダウンロード完了」の表示が終わったらメニューを閉じる
 watch(pdfState, (_, previous) => {
   if (previous === 'ready') closeMenu()
 })
@@ -58,7 +58,7 @@ const showUrl = (url: string): void => {
 
 const trigger = useTemplateRef<InstanceType<typeof AnimatedIconButton>>('trigger')
 
-// 既定で戻る先はメニューの項目で、メニューと一緒に消えている。そのままだとフォーカスがページの先頭に外れる
+// 既定ではメニューの項目にフォーカスが戻るが、項目はメニューとともに消えているため、フォーカスがページの先頭に移ってしまう
 const focusTrigger = (event: Event): void => {
   event.preventDefault()
   trigger.value?.$el.focus()

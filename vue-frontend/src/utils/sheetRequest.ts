@@ -1,7 +1,7 @@
 import { itemKey } from '@/stores/useAnswerStore'
 import type { Group, SheetRequestGroup } from '@/types'
 
-/** チェックした項目を、シートの API に送る形に並べる。評価が未選択の項目は送らない */
+/** チェックした項目を、シートの API に送信する形式に変換する。評価が未選択の項目は含めない */
 export const toRequestGroups = (
   groups: Group[],
   checkedItems: Record<string, number | null>,

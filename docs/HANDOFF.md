@@ -1,6 +1,6 @@
 # 引き継ぎ
 
-最終更新：2026-12-24
+最終更新：2026-12-28
 
 ## 現在地
 
@@ -47,7 +47,7 @@
   - 同時に届いた同じ冪等キーは、`SheetRepository.insertIfAbsent`（`ON CONFLICT DO NOTHING`）で1行にまとめる
   - 共有・描画役が開く・ダウンロードの URL は `SheetUrls`、本文の上限は `config/RequestBodyLimitFilter`、エラーの応答は `GlobalExceptionHandler`
   - CSV：ファイル名は `service/sheet/SheetFileName`（PDF と共用）、中身は `service/sheet/SheetCsv`
-  - PDF：依頼・状態・ダウンロードは `SheetPdfService`、Gotenberg への依頼は `service/pdf/GotenbergPdfRenderer`、待ち行列は `config/PdfConfig` の `pdfExecutor`、PDF の行は `SheetPdf`・`SheetPdfRepository`
+  - PDF：依頼・状態・ダウンロードは `SheetPdfService`、Gotenberg への依頼は `service/pdf/GotenbergPdfRenderer`、キューは `config/PdfConfig` の `pdfExecutor`、PDF の行は `SheetPdf`・`SheetPdfRepository`
 - 設定
   - 名前の上限と期限の日数は `config/SheetConfig` が読む。範囲の確認は `config/SettingParser`（PDF の設定と共用）
   - DB の接続先・ユーザー名・パスワードは、`application.properties` に既定値を持たず、環境変数（`SPRING_DATASOURCE_*`）で渡す
@@ -85,7 +85,7 @@
 - バックエンドは `./mvnw test`（Testcontainers）。サンプルの定義も、ここで検証を通す
 - フロントの単体テストの定義は `src/testing/definition.ts`（`testDefinition`）、文言つきの回答は `src/testing/sheet.ts`（`testSheetGroups`）
 - e2e（`vue-frontend/e2e/`）は、API をモックで代替する。モックは `mocks.ts`、テスト用の回答は `testData.ts`（`buildAnswer`）
-  - 定義・アイコン・組み立ての API のモックは、`fixture.ts` が全テストに当てる。保存・PDF・共有リンクのモックは、使うテストで当てる
+  - 定義・アイコン・プレビューの API のモックは、`fixture.ts` が全テストに当てる。保存・PDF・共有リンクのモックは、使うテストで当てる
   - モックしていない `/api` は、通信エラーになる
   - ファイルの保存は、`download` イベントではなく、ファイルの URL への要求で確かめる（WebKit は、モックした応答をダウンロードとして扱わない）
 - CI の e2e は、PR では Chromium だけ、`main` では Chromium・Firefox・WebKit を動かす
@@ -158,6 +158,6 @@
 - compose のサービスの名前に `app` を使わない。`.app` はブラウザが常に https で開くドメイン（HSTS のプリロード）の一覧に入っているので、Gotenberg の Chromium が `http://app:…` を https に変えて開き、PDF が作れない
 - Gotenberg
   - `--chromium-allow-list` の外の URL は 403 になる
-  - `--chromium-max-queue-size` は既定（上限なし）のまま。同時に頼む数は、バックエンドが6以下に抑える
+  - `--chromium-max-queue-size` は既定（上限なし）のまま。同時リクエスト数は、バックエンドが6以下に抑える
   - `printBackground=false` でも背景色が印刷されるので、`ResultPage.vue` の枠に `print:bg-transparent` を付けて消している
 - macOS では、`npm ci` のたびに fsevents の install script がブロックされた警告が出る。動作には影響しないため、`allowScripts` には追加していない

@@ -19,7 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Content-Length の無い送り方（chunked）でも効くよう、実際に読んだバイト数で数える */
+/** Content-Length の無いリクエスト（chunked）にも上限を適用できるよう、実際に読み込んだバイト数で判定する */
 @Component
 public class RequestBodyLimitFilter extends OncePerRequestFilter {
 

@@ -16,16 +16,16 @@ import org.springframework.web.client.RestClient;
 
 import com.surveysheet.exception.StartupException;
 
-/** Gotenberg に、結果ページの URL を開いて印刷するよう頼む */
+/** Gotenberg に、結果ページの URL を PDF に変換するようリクエストする */
 @Component
 public class GotenbergPdfRenderer implements PdfRenderer {
 
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
 
-  // Gotenberg の打ち切り（--api-timeout、既定 30 秒）より長くして、Gotenberg が返す 503 を受け取れるようにする
+  // Gotenberg のタイムアウト（--api-timeout、既定 30 秒）より長くし、Gotenberg が返す 503 を受け取れるようにする
   private static final Duration READ_TIMEOUT = Duration.ofSeconds(40);
 
-  // 結果ページが付ける data-pdf-ready・data-pdf-error を待つ。例外を投げると、Gotenberg は 400 を返す
+  // 結果ページが付与する data-pdf-ready・data-pdf-error を待つ。この式が例外を投げると、Gotenberg は 400 を返す
   static final String WAIT_FOR_EXPRESSION = """
       (async () => {
         if (document.querySelector('[data-pdf-error]')) throw new Error('pdf-error');
@@ -85,8 +85,8 @@ public class GotenbergPdfRenderer implements PdfRenderer {
         return trimmed.replaceAll("/+$", "");
       }
     } catch (URISyntaxException e) {
-      // 下の例外にまとめる
+      // http・https 以外の URL と同じ例外を、この後で投げる
     }
-    throw new StartupException("GOTENBERG_URL は、http か https で始まる URL にしてください（今の値：" + value + "）。");
+    throw new StartupException("GOTENBERG_URL は、http か https で始まる URL にしてください（現在の値：" + value + "）。");
   }
 }

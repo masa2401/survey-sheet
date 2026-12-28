@@ -20,7 +20,7 @@ describe('useAnswerStore', () => {
   })
 
   describe('初期状態', () => {
-    it('選んだものは空で、版は今の定義の版', () => {
+    it('名前と回答は空で、バージョンは現在の定義と同じになる', () => {
       const store = useAnswerStore()
 
       expect(store.userName).toBe('')
@@ -30,19 +30,19 @@ describe('useAnswerStore', () => {
       expect(store.hasAnswers).toBe(false)
     })
 
-    it('冪等キーは UUID（版4）の形', () => {
+    it('冪等キーは UUID v4 の形式になる', () => {
       expect(useAnswerStore().idempotencyKey).toMatch(UUID_V4)
     })
   })
 
   describe('itemKey', () => {
-    it('グループ・設問・項目の識別子をつなぐ', () => {
+    it('グループ・設問・項目の識別子を連結する', () => {
       expect(itemKey('first', 2, 3)).toBe('first:2:3')
     })
   })
 
   describe('setGroupSelected', () => {
-    it('選ぶと一覧に足し、外すと一覧から消す', () => {
+    it('選ぶと一覧に追加し、外すと一覧から削除する', () => {
       const store = useAnswerStore()
 
       store.setGroupSelected('first', true)
@@ -53,7 +53,7 @@ describe('useAnswerStore', () => {
       expect(store.selectedGroupIds).toEqual(['second'])
     })
 
-    it('外したグループの項目だけを消す', () => {
+    it('外したグループの項目だけを削除する', () => {
       const store = useAnswerStore()
       store.setGroupSelected('first', true)
       store.setItemChecked(FIRST_ITEM, true)
@@ -75,7 +75,7 @@ describe('useAnswerStore', () => {
   })
 
   describe('setItemChecked', () => {
-    it('チェックすると、評価が未選択（null）の項目として持つ', () => {
+    it('チェックすると、評価が未選択（null）の項目として追加する', () => {
       const store = useAnswerStore()
 
       store.setItemChecked(COMMON_ITEM, true)
@@ -84,7 +84,7 @@ describe('useAnswerStore', () => {
       expect(store.hasAnswers).toBe(true)
     })
 
-    it('チェック済みの項目をもう一度チェックしても、評価は残す', () => {
+    it('チェック済みの項目をもう一度チェックしても、評価を維持する', () => {
       const store = useAnswerStore()
       store.setItemChecked(COMMON_ITEM, true)
       store.setItemValue(COMMON_ITEM, 3)
@@ -94,7 +94,7 @@ describe('useAnswerStore', () => {
       expect(store.checkedItems[COMMON_ITEM]).toBe(3)
     })
 
-    it('チェックを外すと、その項目を消す', () => {
+    it('チェックを外すと、その項目を削除する', () => {
       const store = useAnswerStore()
       store.setItemChecked(COMMON_ITEM, true)
 
@@ -115,7 +115,7 @@ describe('useAnswerStore', () => {
   })
 
   describe('setItemValue', () => {
-    it('チェックした項目に評価を入れ、冪等キーを作り直す', () => {
+    it('チェックした項目に評価を設定し、冪等キーを作り直す', () => {
       const store = useAnswerStore()
       store.setItemChecked(COMMON_ITEM, true)
       const before = store.idempotencyKey
@@ -126,7 +126,7 @@ describe('useAnswerStore', () => {
       expect(store.idempotencyKey).not.toBe(before)
     })
 
-    it.each([0, 6, 2.5])('範囲の外の値（%s）は受け付けない', (value) => {
+    it.each([0, 6, 2.5])('範囲外の値（%s）は受け付けない', (value) => {
       const store = useAnswerStore()
       store.setItemChecked(COMMON_ITEM, true)
       const before = store.idempotencyKey
@@ -137,7 +137,7 @@ describe('useAnswerStore', () => {
       expect(store.idempotencyKey).toBe(before)
     })
 
-    it('チェックしていない項目には入れない', () => {
+    it('チェックしていない項目には評価を設定しない', () => {
       const store = useAnswerStore()
 
       store.setItemValue(COMMON_ITEM, 3)
@@ -147,7 +147,7 @@ describe('useAnswerStore', () => {
   })
 
   describe('resetAll', () => {
-    it('名前を含めてすべて初期値に戻し、版を今の版にして、冪等キーを作り直す', () => {
+    it('名前を含めてすべて初期値に戻し、バージョンを現在の定義に合わせて、冪等キーを作り直す', () => {
       const store = useAnswerStore()
       store.setUserName('山田')
       store.setGroupSelected('first', true)

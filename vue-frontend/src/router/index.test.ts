@@ -40,7 +40,7 @@ describe('router', () => {
     expect(router.currentRoute.value.name).toBe('notFound')
   })
 
-  it('scrollBehavior: savedPosition があればそれを返す', () => {
+  it('scrollBehavior: savedPosition がある場合、その値を返す', () => {
     const saved = { left: 0, top: 120 }
     const result = router.options.scrollBehavior?.(
       router.currentRoute.value,
@@ -50,7 +50,7 @@ describe('router', () => {
     expect(result).toBe(saved)
   })
 
-  it('scrollBehavior: savedPosition が無ければ { top: 0 } を返す', () => {
+  it('scrollBehavior: savedPosition が無い場合、{ top: 0 } を返す', () => {
     const result = router.options.scrollBehavior?.(
       router.currentRoute.value,
       router.currentRoute.value,
@@ -69,7 +69,7 @@ describe('requiresAnswersGuard', () => {
   const buildTo = (requiresAnswers: boolean, query: LocationQuery = {}): RouteLocationNormalized =>
     ({ meta: { requiresAnswers }, query }) as unknown as RouteLocationNormalized
 
-  it('定義の読み込みに失敗したときは、回答が無くても /result にそのまま遷移できる（URL を変えない）', () => {
+  it('定義の読み込みに失敗した場合、回答が無くても /result にそのまま遷移できる（URL を変更しない）', () => {
     vi.mocked(getDefinition).mockReturnValue(null)
     useAnswerStore()
     const next = vi.fn()
@@ -94,7 +94,7 @@ describe('requiresAnswersGuard', () => {
     expect(next).toHaveBeenCalledWith(ROUTES.TOP)
   })
 
-  it('チェックしただけで評価が未選択なら、/top へリダイレクトされる', () => {
+  it('チェックしただけで評価が未選択の場合、/top へリダイレクトされる', () => {
     useAnswerStore().setItemChecked(ANSWERED_ITEM, true)
     const next = vi.fn()
 
@@ -103,7 +103,7 @@ describe('requiresAnswersGuard', () => {
     expect(next).toHaveBeenCalledWith(ROUTES.TOP)
   })
 
-  it('評価まで済んだ項目が1つ以上あれば、/result にそのまま遷移できる', () => {
+  it('評価まで済んだ項目が1つ以上ある場合、/result にそのまま遷移できる', () => {
     const store = useAnswerStore()
     store.setItemChecked(ANSWERED_ITEM, true)
     store.setItemValue(ANSWERED_ITEM, 3)
@@ -123,7 +123,7 @@ describe('requiresAnswersGuard', () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('id= を含まない無関係な文字列（例: valid=）では共有リンクとして扱われず、回答が無ければ /top へリダイレクトされる', () => {
+  it('id= を含まない無関係な文字列（例: valid=）では共有リンクとして扱われず、回答が無い場合は /top へリダイレクトされる', () => {
     useAnswerStore()
     const next = vi.fn()
 
@@ -132,7 +132,7 @@ describe('requiresAnswersGuard', () => {
     expect(next).toHaveBeenCalledWith(ROUTES.TOP)
   })
 
-  it('現在の URL ではなく遷移先のクエリで判定する（遷移元が共有リンクでも、遷移先に id= が無ければ対象外）', () => {
+  it('現在の URL ではなく遷移先のクエリで判定する（遷移元が共有リンクでも、遷移先に id= が無い場合は対象外）', () => {
     useAnswerStore()
     window.location.hash = '/result?id=shared-id'
     const next = vi.fn()
@@ -158,7 +158,7 @@ describe('versionResetGuard', () => {
     ({ path, query, meta: {} }) as unknown as RouteLocationNormalized
 
   it.each([ROUTES.SURVEY, ROUTES.RESULT, '/no-such-path'])(
-    '版が変わって戻したときは、%s を開いても TOP へ移す',
+    'バージョンが変わって回答を初期値に戻した場合、%s を開いても TOP へリダイレクトする',
     (path) => {
       const next = vi.fn()
 
@@ -168,7 +168,7 @@ describe('versionResetGuard', () => {
     },
   )
 
-  it('版が変わって戻したときも、TOP はそのまま開く', () => {
+  it('バージョンが変わって回答を初期値に戻した場合も、TOP はそのまま開く', () => {
     const next = vi.fn()
 
     versionResetGuard(buildTo(ROUTES.TOP), {} as RouteLocationNormalized, next)
@@ -176,7 +176,7 @@ describe('versionResetGuard', () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('版が変わって戻したときも、共有ビュー（id=）はそのまま開く', () => {
+  it('バージョンが変わって回答を初期値に戻した場合も、共有ビュー（id=）はそのまま開く', () => {
     const next = vi.fn()
 
     versionResetGuard(
@@ -188,7 +188,7 @@ describe('versionResetGuard', () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('戻していなければ、どの画面もそのまま開く', () => {
+  it('回答を初期値に戻していない場合、どの画面もそのまま開く', () => {
     vi.mocked(wasReset).mockReturnValue(false)
     const next = vi.fn()
 
@@ -197,7 +197,7 @@ describe('versionResetGuard', () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('定義の読み込みに失敗したときは、URL を変えない', () => {
+  it('定義の読み込みに失敗した場合、URL を変更しない', () => {
     vi.mocked(getDefinition).mockReturnValue(null)
     const next = vi.fn()
 
@@ -224,7 +224,7 @@ describe('visibleGroupsGuard', () => {
     survey: { groups: testDefinition.survey.groups.filter((group) => group.selectable) },
   }
 
-  it('全員が回答するグループがあれば、回答ページを開く', () => {
+  it('全員が回答するグループがある場合、回答ページを開く', () => {
     const next = vi.fn()
 
     visibleGroupsGuard(toSurvey, {} as RouteLocationNormalized, next)
@@ -232,7 +232,7 @@ describe('visibleGroupsGuard', () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('全員が回答するグループが無く、何も選んでいなければ、TOP へ移す', () => {
+  it('全員が回答するグループが無く、何も選んでいない場合、TOP へリダイレクトする', () => {
     vi.mocked(getDefinition).mockReturnValue(withoutAlwaysShownGroups)
     const next = vi.fn()
 
@@ -241,7 +241,7 @@ describe('visibleGroupsGuard', () => {
     expect(next).toHaveBeenCalledWith(ROUTES.TOP)
   })
 
-  it('全員が回答するグループが無くても、選んだグループがあれば、回答ページを開く', () => {
+  it('全員が回答するグループが無くても、選んだグループがある場合、回答ページを開く', () => {
     vi.mocked(getDefinition).mockReturnValue(withoutAlwaysShownGroups)
     useAnswerStore().setGroupSelected('first', true)
     const next = vi.fn()
@@ -251,7 +251,7 @@ describe('visibleGroupsGuard', () => {
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('定義の読み込みに失敗したときは、URL を変えない', () => {
+  it('定義の読み込みに失敗した場合、URL を変更しない', () => {
     vi.mocked(getDefinition).mockReturnValue(null)
     const next = vi.fn()
 

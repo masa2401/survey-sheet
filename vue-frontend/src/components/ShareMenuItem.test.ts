@@ -50,12 +50,12 @@ describe('ShareMenuItem', () => {
     expect(await findMenuItem()).toHaveAttribute('data-feedback', 'error')
   })
 
-  it('feedback を指定しないとき data-feedback が付かない', async () => {
+  it('feedback を指定しないとき data-feedback が付与されない', async () => {
     renderMenuItem()
     expect(await findMenuItem()).not.toHaveAttribute('data-feedback')
   })
 
-  it('disabled が true のとき data-disabled が付く', async () => {
+  it('disabled が true のとき data-disabled が付与される', async () => {
     renderMenuItem({ disabled: true })
     expect(await findMenuItem()).toHaveAttribute('data-disabled')
   })

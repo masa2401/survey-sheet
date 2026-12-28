@@ -38,7 +38,7 @@ import com.surveysheet.exception.VersionMismatchException;
 import com.surveysheet.service.definition.Definition;
 import com.surveysheet.service.sheet.SheetCsv;
 
-/** 実際の PostgreSQL（Testcontainers）で、jsonb の列・一意の制約・トランザクションに依存する動きを確かめる */
+/** 実際の PostgreSQL（Testcontainers）で、jsonb の列・一意制約・トランザクションに依存する動作を検証する */
 @SpringBootTest(properties = {
     "survey.dir=../surveys/skill-sheet",
     "app.public-url=http://localhost:5173",
@@ -63,7 +63,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("文言つきの回答を jsonb の列に1行で保存し、同じ形で読み出せる")
+  @DisplayName("文言つきの回答を jsonb の列に1行で保存し、同じ内容を取得できる")
   void savesAndReadsAnswer() {
     Definition.Group group = definitionService.getDefinition().survey().groups().getFirst();
 
@@ -78,7 +78,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("同じ冪等キーで同じ中身なら、新しく保存せずに同じシートを返す")
+  @DisplayName("同じ冪等キーで同じ内容の場合、新しく保存せずに同じシートを返す")
   void returnsSameSheetForSameKey() throws SQLException {
     UUID key = UUID.randomUUID();
     Sheet first = service.save(request(key, "山田", 4));
@@ -89,7 +89,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("同じ冪等キーで名前か回答が違えば、断る")
+  @DisplayName("同じ冪等キーで名前か回答が異なる場合、拒否する")
   void rejectsDifferentContentForSameKey() {
     UUID key = UUID.randomUUID();
     service.save(request(key, "山田", 4));
@@ -101,7 +101,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("同じ冪等キーの期限切れの行が残っていれば、消してから新しく保存する")
+  @DisplayName("同じ冪等キーの期限切れの行が残っている場合、削除してから新しく保存する")
   void replacesExpiredSheetWithSameKey() throws SQLException {
     UUID key = UUID.randomUUID();
     Sheet expired = service.save(request(key, "山田", 4));
@@ -115,7 +115,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("同じ冪等キーのリクエストが同時に届いても、1行にまとめて同じシートを返す")
+  @DisplayName("同じ冪等キーのリクエストが同時に届いた場合、1行にまとめて同じシートを返す")
   void mergesConcurrentRequests() throws Exception {
     UUID key = UUID.randomUUID();
     CountDownLatch start = new CountDownLatch(1);
@@ -137,7 +137,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("版が違えば、断る")
+  @DisplayName("バージョンが異なる場合、拒否する")
   void rejectsOtherVersion() {
     SaveSheetRequest current = request(UUID.randomUUID(), "山田", 4);
     SaveSheetRequest old = new SaveSheetRequest(current.idempotencyKey(), "old", "山田", current.groups());
@@ -147,7 +147,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("名前の文字数は UTF-16 の単位で数え、上限（20）を超えれば断る")
+  @DisplayName("名前の文字数は UTF-16 の単位で数え、上限（20）を超える場合は拒否する")
   void checksUserNameLength() {
     String twenty = "😀".repeat(10);
 
@@ -158,14 +158,14 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("シートが無ければ、無いことを示す例外を投げる")
+  @DisplayName("シートが無い場合、SheetNotFoundException を投げる")
   void throwsWhenNotFound() {
     assertThatThrownBy(() -> service.findActiveSheet(UUID.randomUUID()))
         .isInstanceOf(SheetNotFoundException.class);
   }
 
   @Test
-  @DisplayName("期限切れのシートは、今の設定の期限の日数を添えて断る")
+  @DisplayName("期限切れのシートの場合、現在の設定の期限の日数を持つ例外を投げる")
   void throwsWhenExpired() throws SQLException {
     Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4));
     expire(sheet.getId());
@@ -175,7 +175,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("CSV は、保存したシートと今の表示設定から作り、ファイル名に今日の日付を入れる")
+  @DisplayName("CSV は、保存したシートと現在の表示設定から作り、ファイル名に今日の日付を含める")
   void buildsCsvFromSavedSheet() {
     Definition definition = definitionService.getDefinition();
     Definition.Question question = definition.survey().groups().getFirst().questions().getFirst();
@@ -191,7 +191,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("期限切れのシートの CSV は作らない")
+  @DisplayName("期限切れのシートの場合、CSV を作らない")
   void rejectsCsvWhenExpired() throws SQLException {
     Sheet sheet = service.save(request(UUID.randomUUID(), "山田", 4));
     expire(sheet.getId());
@@ -201,7 +201,7 @@ class SheetServiceIntegrationTest {
   }
 
   @Test
-  @DisplayName("定期削除で、期限切れのシートだけを消す")
+  @DisplayName("定期削除で、期限切れのシートだけを削除する")
   void deletesExpiredSheets() throws SQLException {
     UUID expiredKey = UUID.randomUUID();
     UUID activeKey = UUID.randomUUID();

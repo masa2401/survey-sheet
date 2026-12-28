@@ -1,6 +1,6 @@
 /**
- * 画面の固定の文言。値を差し込む文は、値を受け取る関数にする。
- * `index.html` の `<title>` と読み込み中の表示の文は、ここを読めないので `index.html` に直接書いてある。
+ * 画面の固定の文言。値を埋め込む文言は、値を受け取る関数にする。
+ * `index.html` の `<title>` と読み込み中の文言は、このファイルを参照できないため `index.html` に直接書いている。
  */
 export const createTexts = (scale: string) =>
   ({
@@ -11,7 +11,7 @@ export const createTexts = (scale: string) =>
       downloaded: 'ダウンロード完了',
     },
     header: {
-      /** 定義の読み込みに失敗したときに出すアプリ名 */
+      /** 定義の読み込みに失敗した場合に表示するアプリ名 */
       appName: 'アンケート',
       backToTop: (appName: string) => `${appName}（トップページへ戻る）`,
       onTop: (appName: string) => `${appName}（TOPページ）`,
@@ -56,7 +56,7 @@ export const createTexts = (scale: string) =>
     },
     result: {
       loading: 'データを読み込んでいます',
-      /** 名前を入力する前に、見出しに出す名前 */
+      /** 名前が未入力の場合に、見出しに表示する名前 */
       guestName: 'Guest',
       value: (value: number, levelCount: number) => `(${value}/${levelCount})`,
       edit: '修正する',

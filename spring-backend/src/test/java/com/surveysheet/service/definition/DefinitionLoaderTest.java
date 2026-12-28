@@ -96,7 +96,7 @@ class DefinitionLoaderTest {
   class SurveyData {
 
     @Test
-    @DisplayName("グループは alwaysShownGroups → selectableGroups の順に並び、selectable の印が付く")
+    @DisplayName("グループは alwaysShownGroups → selectableGroups の順に並び、選べるグループの selectable が true になる")
     void ordersGroupsAndMarksSelectable() {
       List<Definition.Group> groups = loaded(SURVEY, "{}").survey().groups();
 
@@ -105,7 +105,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("設問と項目に、親の中で1から振り直した番号が付く")
+    @DisplayName("設問と項目に、親ごとに1から始まる番号を付与する")
     void numbersQuestionsAndItems() {
       Definition.Group eng = loaded(SURVEY, "{}").survey().groups().get(1);
 
@@ -115,7 +115,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("description は書いたグループにだけ入る")
+    @DisplayName("description は、説明を書いたグループにだけ設定する")
     void keepsDescriptionOnlyWhenWritten() {
       List<Definition.Group> groups = loaded(SURVEY, "{}").survey().groups();
 
@@ -128,7 +128,7 @@ class DefinitionLoaderTest {
   class DisplayDefaultValues {
 
     @Test
-    @DisplayName("何も書かなければ、すべての項目に既定値が入る")
+    @DisplayName("何も書かない場合、既定値を適用する")
     void fillsEveryDefault() {
       Display display = loaded(SURVEY, "{}").display();
 
@@ -154,7 +154,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("選べるグループが2件以上なら、複数選択の見出しになり、看板は無い")
+    @DisplayName("選べるグループが2件以上の場合、複数選択の見出しになり、バナーは設定しない")
     void multipleSelectableGroups() {
       Display.Top top = loaded(SURVEY, "{}").display().top();
 
@@ -163,7 +163,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("選べるグループが1件なら、単数の見出しになる")
+    @DisplayName("選べるグループが1件の場合、単数の見出しになる")
     void singleSelectableGroup() {
       Display.Top top = loaded(groups(group("a", "A"), group("b", "B")), "{}").display().top();
 
@@ -171,7 +171,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("選べるグループが0件なら、見出しは無く、既定の看板が入る")
+    @DisplayName("選べるグループが0件の場合、見出しは設定せず、既定のバナーを設定する")
     void noSelectableGroups() {
       Display.Top top = loaded(groups(group("a", "A"), ""), "{}").display().top();
 
@@ -180,7 +180,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("管理者が書いた見出しと看板は、件数によらずそのまま使う")
+    @DisplayName("管理者が書いた見出しとバナーは、件数に関係なくそのまま使う")
     void keepsWrittenTopTexts() {
       Display.Top top = loaded(groups(group("a", "A"), ""), """
           { "top": { "heading": "選んでください", "banner": ["ようこそ"] } }
@@ -192,7 +192,7 @@ class DefinitionLoaderTest {
   }
 
   @Nested
-  @DisplayName("版")
+  @DisplayName("バージョン")
   class Version {
 
     @Test
@@ -223,11 +223,11 @@ class DefinitionLoaderTest {
   }
 
   @Nested
-  @DisplayName("JSON として読む前のエラー")
+  @DisplayName("JSON の読み込みのエラー")
   class ReadErrors {
 
     @Test
-    @DisplayName("UTF-8 として正しくないバイトは、行と列で示す")
+    @DisplayName("UTF-8 として不正なバイトがある場合、行と列を示す")
     void rejectsInvalidUtf8() {
       byte[] survey = { '{', '\n', ' ', ' ', (byte) 0xFF, '}' };
 
@@ -237,7 +237,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("同じオブジェクトの中のキーの重複は、行と列とキーの並びで示す")
+    @DisplayName("同じオブジェクトの中でキーが重複している場合、行と列とキーの並びを示す")
     void rejectsDuplicateKeys() {
       String display = "{\n  \"scale\": {\n    \"name\": \"a\",\n    \"name\": \"b\"\n  }\n}";
 
@@ -246,7 +246,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("JSON の書き方の間違いは、行と列で示す")
+    @DisplayName("JSON の構文が正しくない場合、行と列を示す")
     void rejectsSyntaxErrors() {
       List<DefinitionError> errors = errors(SURVEY, "{\n  \"appName\": \"a\",\n}");
 
@@ -257,7 +257,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("空のファイルはエラーにする")
+    @DisplayName("ファイルが空の場合、エラーを返す")
     void rejectsEmptyFile() {
       assertThat(errors(SURVEY, "")).containsExactly(
           DefinitionError.at("display.json", "", "ファイルが空です。"));
@@ -275,7 +275,7 @@ class DefinitionLoaderTest {
   class SchemaErrors {
 
     @Test
-    @DisplayName("場所に、グループの名前と設問の見出しを添える")
+    @DisplayName("エラーの場所に、グループの名前と設問の見出しを含める")
     void addsNamesToLocation() {
       String items = IntStream.rangeClosed(1, 21).mapToObj(i -> "\"項目" + i + "\"")
           .collect(Collectors.joining(","));
@@ -288,7 +288,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("その値自体にエラーがある名前は、括弧に添えない")
+    @DisplayName("その値自体にエラーがある名前は、括弧内に含めない")
     void omitsInvalidNames() {
       String survey = groups("{ \"id\": \"common\", \"label\": \" 先頭\", \"questions\": ["
           + "{ \"title\": \"見出し\", \"prompt\": \"案内\", \"items\": [] }] }", "");
@@ -308,7 +308,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("アイコンは、Font Awesome（無料版）にある名前だけを、形・名前の順で受け付ける")
+    @DisplayName("アイコンは、Font Awesome（無料版）にある名前だけを、スタイル・名前の順で受け付ける")
     void acceptsOnlyFontAwesomeIcons() {
       assertThat(LOADER.load(bytes(SURVEY), bytes(
           "{ \"appIcon\": \"fa-regular fa-heart\", \"groupIcons\": { \"common\": \"fa-brands fa-github\" } }")))
@@ -319,7 +319,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("アイコンの名前の違反は、書いた値と正しい書き方を示す")
+    @DisplayName("アイコンの名前が正しくない場合、書かれた値と正しい書き方を示す")
     void reportsUnknownIcon() {
       assertThat(errors(SURVEY, "{ \"groupIcons\": { \"common\": \"fa-solid fa-laptp\" } }")).singleElement()
           .satisfies(error -> {
@@ -329,7 +329,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("キーの名前の違反は、親のオブジェクトの場所で示す")
+    @DisplayName("キーの名前が正しくない場合、親のオブジェクトの場所を示す")
     void reportsPropertyNames() {
       assertThat(errors(SURVEY, "{ \"groupIcons\": { \"Bad_Key\": \"fa-solid fa-desktop\" } }")).singleElement()
           .satisfies(error -> {
@@ -350,28 +350,28 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("必須のキーが無いときは、キーの名前を示す")
+    @DisplayName("必須のキーが無い場合、キーの名前を示す")
     void reportsMissingKey() {
       assertThat(errors("{ \"alwaysShownGroups\": [] }", "{}")).containsExactly(
           DefinitionError.at("survey.json", "", "「selectableGroups」のキーがありません。"));
     }
 
     @Test
-    @DisplayName("使えないキーは、制御文字を見える表記にして示す")
+    @DisplayName("使えないキーがある場合、制御文字を見える表記に置き換えて示す")
     void reportsUnknownKeyVisibly() {
       assertThat(errors(SURVEY, "{ \"app\\nName\": \"a\" }")).extracting(DefinitionError::message)
-          .containsExactly("「app\\nName」というキーは使えません。書き間違いがないか確かめてください。");
+          .containsExactly("「app\\nName」というキーは使えません。書き間違いがないか確認してください。");
     }
 
     @Test
-    @DisplayName("型の違いは、$ref の先と元の両方で違反になっても1件にまとめる")
+    @DisplayName("型が正しくない場合、$ref の参照元と参照先の両方で違反になっても1件にまとめる")
     void deduplicatesTypeErrors() {
       assertThat(errors(SURVEY, "{ \"appName\": 1 }")).containsExactly(
           DefinitionError.at("display.json", "appName", "文字列で書いてください。"));
     }
 
     @Test
-    @DisplayName("同じ設問の中の項目の重複は、重複した文言を示す")
+    @DisplayName("同じ設問の中で項目が重複している場合、重複した文言を示す")
     void reportsDuplicateItems() {
       String survey = groups("{ \"id\": \"a\", \"label\": \"A\", \"questions\": ["
           + "{ \"title\": \"Q\", \"prompt\": \"案内\", \"items\": [\"x\", \"y\", \"x\"] }] }", "");
@@ -382,18 +382,18 @@ class DefinitionLoaderTest {
   }
 
   @Nested
-  @DisplayName("コードの規則")
+  @DisplayName("コードによる規則")
   class CodeRules {
 
     @Test
-    @DisplayName("グループが1つも無い定義はエラーにする")
+    @DisplayName("グループが1つも無い場合、エラーを返す")
     void rejectsNoGroups() {
       assertThat(errors(groups("", ""), "{}")).extracting(DefinitionError::message)
           .containsExactly("グループが1つもありません。alwaysShownGroups か selectableGroups に、1つ以上書いてください。");
     }
 
     @Test
-    @DisplayName("全員が回答するグループが0件で、選べるグループが1件の定義はエラーにする")
+    @DisplayName("全員が回答するグループが0件で、選べるグループが1件の場合、エラーを返す")
     void rejectsSingleSelectableOnly() {
       assertThat(errors(groups("", group("a", "A")), "{}")).containsExactly(DefinitionError.at("survey.json",
           "selectableGroups",
@@ -401,14 +401,14 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("全員が回答するグループが0件でも、選べるグループが2件なら読み込める")
+    @DisplayName("全員が回答するグループが0件で、選べるグループが2件の場合、読み込める")
     void acceptsTwoSelectableOnly() {
       assertThat(LOADER.load(bytes(groups("", group("a", "A") + "," + group("b", "B"))), bytes("{}")))
           .isInstanceOf(DefinitionLoader.Loaded.class);
     }
 
     @Test
-    @DisplayName("グループは2つの配列の合計で10件まで")
+    @DisplayName("グループが2つの配列の合計で10件を超える場合、エラーを返す")
     void limitsTotalGroups() {
       String alwaysShown = IntStream.range(0, 6).mapToObj(i -> group("a" + i, "A" + i))
           .collect(Collectors.joining(","));
@@ -420,7 +420,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("項目は定義全体で500件まで")
+    @DisplayName("項目が定義全体で500件を超える場合、エラーを返す")
     void limitsTotalItems() {
       String items = IntStream.range(0, 20).mapToObj(i -> "\"x" + i + "\"").collect(Collectors.joining(","));
       String question = IntStream.range(0, 26)
@@ -433,7 +433,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("グループの id の重複は、2つの配列をまたいで、すべての場所を示す")
+    @DisplayName("グループの id が2つの配列をまたいで重複している場合、すべての場所を示す")
     void rejectsDuplicateIds() {
       assertThat(errors(groups(group("a", "A"), group("a", "B") + "," + group("c", "C")), "{}"))
           .containsExactly(new DefinitionError("survey.json",
@@ -442,7 +442,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("グループの名前の重複は、2つの配列をまたいで確かめる")
+    @DisplayName("グループの名前の重複は、2つの配列をまたいで検証する")
     void rejectsDuplicateLabels() {
       assertThat(errors(groups(group("a", "A"), group("b", "A") + "," + group("c", "C")), "{}"))
           .containsExactly(new DefinitionError("survey.json",
@@ -451,7 +451,7 @@ class DefinitionLoaderTest {
     }
 
     @Test
-    @DisplayName("設問の見出しの重複は、同じグループの中で確かめる")
+    @DisplayName("設問の見出しの重複は、同じグループの中で検証する")
     void rejectsDuplicateTitlesInGroup() {
       String survey = groups("{ \"id\": \"a\", \"label\": \"A\", \"questions\": ["
           + "{ \"title\": \"Q\", \"prompt\": \"案内\", \"items\": [\"x\"] },"
@@ -464,7 +464,7 @@ class DefinitionLoaderTest {
   }
 
   @Test
-  @DisplayName("エラーの一覧の文は、すべての場所を「ファイル の 場所」の形にし、見つけた順に並べる")
+  @DisplayName("エラー一覧のメッセージは、すべての場所を「ファイル の 場所」の形式にし、検出した順に並べる")
   void formatsReport() {
     String report = DefinitionError.report(List.of(
         DefinitionError.at("survey.json", "", "「selectableGroups」のキーがありません。"),

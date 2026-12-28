@@ -32,7 +32,7 @@ describe('toRequestGroups', () => {
     ])
   })
 
-  it('評価が未選択の項目は送らず、項目が残らない設問とグループも送らない', () => {
+  it('評価が未選択の項目と、項目が残らない設問とグループは含めない', () => {
     const checkedItems = { [itemKey('common', 1, 1)]: null, [itemKey('second', 1, 1)]: 1 }
 
     expect(toRequestGroups(groups, checkedItems).map((group) => group.id)).toEqual(['second'])

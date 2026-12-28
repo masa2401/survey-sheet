@@ -10,7 +10,7 @@ export type SheetQuestion = {
   items: SheetItem[]
 }
 
-/** 文言つきの回答のグループ。組み立てと読み出しの応答で同じ形 */
+/** 文言つきの回答のグループ。プレビューとシートの取得で共通の形式 */
 export type SheetGroup = {
   id: string
   label: string

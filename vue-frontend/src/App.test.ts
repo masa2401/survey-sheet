@@ -21,7 +21,7 @@ vi.mock('@/utils/images', () => ({ waitForImages: async () => {} }))
 /**
  * ページ単体のテストでは `<router-view>` と `<transition mode="out-in">` を通らないため、
  * 「URL は変わったが次のページが描画されない」「同じページのままクエリだけ変わっても表示が変わらない」
- * といった不具合を検出できない。ここでは App.vue を描画し、遷移後に実際に表示される内容を確かめる。
+ * といった不具合を検出できない。ここでは App.vue を描画し、遷移後に実際に表示される内容を検証する。
  */
 const buildRouter = () =>
   createRouter({
@@ -62,7 +62,7 @@ describe('App（ページ遷移）', () => {
           }),
         ],
         stubs: {
-          // 既定ではスタブに置き換わり、out-in の待ち合わせが起きなくなるため本物を使う
+          // 既定ではスタブに置き換わり、out-in の待機が発生しなくなるため、実際のコンポーネントを使う
           transition: false,
           TheHeader: true,
           TheFooter: true,
@@ -119,12 +119,12 @@ describe('App（ページ遷移）', () => {
   })
 })
 
-describe('App（定義の読み込みに失敗したとき）', () => {
+describe('App（定義の読み込みに失敗した場合）', () => {
   beforeEach(() => {
     vi.mocked(getDefinition).mockReturnValue(null)
   })
 
-  it('URL に対応するページの代わりに、失敗の画面を表示する', async () => {
+  it('URL に対応するページの代わりに、エラー画面を表示する', async () => {
     const router = buildRouter()
     await router.push(ROUTES.SURVEY)
 

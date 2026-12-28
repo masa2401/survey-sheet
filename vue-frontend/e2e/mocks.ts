@@ -21,7 +21,7 @@ const fulfillProblem = (
     body: JSON.stringify({ status, ...problem }),
   })
 
-/** バックエンドは、ファイルの URL をオリジンから付けて返す */
+/** バックエンドは、ファイルの URL をオリジン付きで返す */
 const toUrl = (route: Route, path: string): string => new URL(path, route.request().url()).href
 
 const fulfillFile = (route: Route, fileName: string): Promise<void> =>
@@ -53,9 +53,9 @@ const toSheetGroups = (groups: SheetRequestGroup[]): SheetGroup[] =>
     }
   })
 
-/** 定義・アイコン・結果の組み立て。`fixture.ts` が全テストに当てる */
+/** 定義・アイコン・結果のプレビューのモック。`fixture.ts` が全テストに適用する */
 export const mockCommonApi = async (page: Page): Promise<void> => {
-  // モックし忘れた API が手元のバックエンドに届くと、CI と結果が変わる
+  // モックしていない API がローカルのバックエンドに届くと、CI と結果が変わる
   await page.route(
     ({ pathname }) => pathname.startsWith('/api/'),
     (route) => route.abort(),
@@ -92,7 +92,7 @@ export const mockCsv = async (page: Page): Promise<void> => {
 
 type PdfStatus = 'generating' | 'ready' | 'failed'
 
-/** 生成の状態は、確かめるたびに `statuses` の先頭から順に返す。最後の値は返し続ける */
+/** 生成の状態は、リクエストのたびに `statuses` の先頭から順に返す。末尾に達した後は、最後の値を返し続ける */
 export const mockPdf = async (page: Page, statuses: PdfStatus[]): Promise<void> => {
   let count = 0
   await page.route('**/api/sheets/pdf', (route) =>

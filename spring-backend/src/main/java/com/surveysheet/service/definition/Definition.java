@@ -2,14 +2,14 @@ package com.surveysheet.service.definition;
 
 import java.util.List;
 
-/** 起動時の検証を通り、番号・版・表示設定の既定値を当てた定義。値が無い項目は、キーを残して null にする */
+/** 起動時の検証を通過した定義。番号とバージョンを付与し、表示設定の既定値を適用している。値が無い項目は、キーを残して null にする */
 public record Definition(String version, Survey survey, Display display) {
 
   /** グループは alwaysShownGroups → selectableGroups の順に、1つの配列にまとめる */
   public record Survey(List<Group> groups) {
   }
 
-  /** description の値が入るのは、選べるグループで説明を書いたときだけ */
+  /** description に値が入るのは、選べるグループに説明を書いた場合だけ */
   public record Group(String id, String label, boolean selectable, String description, List<Question> questions) {
   }
 

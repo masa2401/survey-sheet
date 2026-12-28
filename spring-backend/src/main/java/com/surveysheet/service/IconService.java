@@ -15,7 +15,7 @@ import com.surveysheet.service.definition.Display;
 
 import lombok.Getter;
 
-/** 表示設定で指定したアイコンの URL を作り、アプリに含めた Font Awesome の SVG を配る */
+/** 表示設定で指定したアイコンの URL を組み立て、アプリに同梱した Font Awesome の SVG を配信する */
 @Service
 public class IconService {
 
@@ -26,7 +26,7 @@ public class IconService {
   // 例：fa-solid fa-laptop
   private static final Pattern ICON = Pattern.compile("fa-(solid|regular|brands) fa-([a-z0-9-]+)");
 
-  // SVG のフォルダの外を指すパスを通さない
+  // SVG のフォルダ外を指すパスを拒否する
   private static final Pattern PATH = Pattern.compile("(solid|regular|brands)/[a-z0-9-]+\\.svg");
 
   @Getter
@@ -54,12 +54,12 @@ public class IconService {
   private static String url(String icon) {
     Matcher matcher = ICON.matcher(icon);
     if (!matcher.matches()) {
-      throw new IllegalStateException("スキーマの検証を通ったアイコンの名前を読めません（" + icon + "）");
+      throw new IllegalStateException("スキーマの検証を通過したアイコンの名前を解析できません（" + icon + "）");
     }
     return URL_PREFIX + matcher.group(1) + "/" + matcher.group(2) + ".svg";
   }
 
-  /** 定義の API で返すアイコンの URL。指定が無ければ、app は null、groups は項目ごと省く */
+  /** 定義の API で返すアイコンの URL。指定が無い場合、app は null にし、groups にはそのグループのキーを含めない */
   public record IconUrls(String app, Map<String, String> groups) {
   }
 }

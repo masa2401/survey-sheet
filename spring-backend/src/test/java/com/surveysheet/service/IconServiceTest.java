@@ -25,7 +25,7 @@ class IconServiceTest {
   }
 
   @Test
-  @DisplayName("アイコンの名前を、/api/icons/ の下の形ごとの URL にする")
+  @DisplayName("アイコンの名前を、/api/icons/ 以下のスタイルごとの URL に変換する")
   void buildsUrls(@TempDir Path dir) throws IOException {
     IconService service = service(dir, """
         {
@@ -41,7 +41,7 @@ class IconServiceTest {
   }
 
   @Test
-  @DisplayName("アイコンを書かなければ、URL は無い")
+  @DisplayName("アイコンの指定が無い場合、URL を設定しない")
   void hasNoUrlsWithoutIcons(@TempDir Path dir) throws IOException {
     IconService service = service(dir, "{}");
 
@@ -50,7 +50,7 @@ class IconServiceTest {
   }
 
   @Test
-  @DisplayName("Font Awesome の SVG を、作者の表示のコメントを残したまま読む")
+  @DisplayName("Font Awesome の SVG を、著作権表示のコメントを含めて返す")
   void readsSvg(@TempDir Path dir) throws IOException {
     IconService service = service(dir, "{}");
 
@@ -62,7 +62,7 @@ class IconServiceTest {
 
   @ParameterizedTest
   @CsvSource({ ".., LICENSE.txt", "solid, ../brands/github.svg", "solid, ..svg", "solid, laptop", "other, laptop.svg" })
-  @DisplayName("形とファイル名の規則に合わないパスは読まない（SVG のフォルダの外を返さない）")
+  @DisplayName("スタイルやファイル名の規則に合わないパスの場合、何も返さない（SVG のフォルダ外のファイルを返さない）")
   void rejectsOtherPaths(String style, String fileName, @TempDir Path dir) throws IOException {
     assertThat(service(dir, "{}").read(style, fileName)).isEmpty();
   }

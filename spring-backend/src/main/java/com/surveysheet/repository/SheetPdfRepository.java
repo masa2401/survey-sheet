@@ -13,7 +13,6 @@ import com.surveysheet.entity.SheetPdf;
 
 public interface SheetPdfRepository extends JpaRepository<SheetPdf, UUID> {
 
-  /** 同じシートの PDF がすでにあれば何もしない */
   @Transactional
   @Modifying
   @Query(nativeQuery = true, value = """

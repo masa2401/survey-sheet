@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** 名前の文字数の上限は起動時の設定で決まるため、SheetService で確かめる */
+/** 名前の文字数の上限は起動時の設定で決まるため、SheetService で検証する */
 public record SaveSheetRequest(
     @NotNull UUID idempotencyKey,
     @NotBlank String version,

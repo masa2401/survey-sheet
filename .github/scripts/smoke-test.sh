@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 一式を展開して起動し、検証コマンド・画面・PDF の生成が動くことを確かめる
-# 使い方：smoke-test.sh <survey-sheet.tar.gz>（ポートは環境変数 APP_PORT で変えられる）
+# 設定ファイル一式を展開して起動し、検証コマンド・画面・PDF の生成が動作することを確認する
+# 使い方：smoke-test.sh <survey-sheet.tar.gz>（ポートは環境変数 APP_PORT で変更できる）
 set -euo pipefail
 
-# 最後にボリュームごと消すので、使っている環境と重ならない名前に固定する
+# 最後にボリュームごと削除するため、使用中の環境と重複しない名前に固定する
 export COMPOSE_PROJECT_NAME=survey-sheet-smoke
 export APP_PORT=${APP_PORT:-8080}
 base=http://localhost:$APP_PORT

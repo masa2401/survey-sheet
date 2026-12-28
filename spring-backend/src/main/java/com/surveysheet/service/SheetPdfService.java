@@ -22,8 +22,8 @@ import com.surveysheet.service.sheet.SheetFileName;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * シートの PDF の依頼・状態・ダウンロード。
- * バックエンドが1台で動く前提で、生成中の記録はメモリに持つ
+ * シートの PDF の生成リクエスト・状態の取得・ダウンロードを扱う。
+ * バックエンドが1台で動作する前提で、生成中の記録をメモリに保持する
  */
 @Slf4j
 @Service
@@ -43,7 +43,7 @@ public class SheetPdfService {
   private final SheetUrls urls;
   private final TaskExecutor executor;
 
-  // 完成は sheet_pdfs の行で、失敗は「行も生成中の記録も無い」ことで分かるので、覚えるのは生成中だけ
+  // 完了は sheet_pdfs に行があること、失敗は行も生成中の記録も無いことで判定できるため、生成中の ID だけを保持する
   private final Set<UUID> generating = ConcurrentHashMap.newKeySet();
 
   public SheetPdfService(SheetService sheetService, DefinitionService definitionService,
@@ -57,7 +57,7 @@ public class SheetPdfService {
     this.executor = executor;
   }
 
-  /** トランザクションの外から保存を呼ぶので、生成の依頼は保存のコミットの後になる */
+  /** トランザクションの外から保存を呼び出すため、生成のリクエストは保存のコミット後になる */
   public Sheet request(SaveSheetRequest request) {
     Sheet sheet = sheetService.save(request);
     startGeneration(sheet.getId());
@@ -66,7 +66,7 @@ public class SheetPdfService {
 
   public Status status(UUID id) {
     sheetService.findActiveSheet(id);
-    // 行より先に読む。後に読むと、2つを読む間に生成が終わったとき failed と答えてしまう
+    // 行より先に確認する。後に確認すると、2つの確認の間に生成が終わった場合に failed を返してしまう
     boolean inProgress = generating.contains(id);
     if (repository.existsById(id)) {
       return Status.READY;
@@ -74,11 +74,11 @@ public class SheetPdfService {
     return inProgress ? Status.GENERATING : Status.FAILED;
   }
 
-  /** ファイル名の日付は、コンテナの時間帯（TZ）で決める */
+  /** ファイル名の日付は、コンテナのタイムゾーン（TZ）に従う */
   public Download download(UUID id) {
     Sheet sheet = sheetService.findActiveSheet(id);
     SheetPdf pdf = repository.findById(id)
-        .orElseThrow(() -> new PdfNotReadyException("PDF はまだできていません（" + id + "）。"));
+        .orElseThrow(() -> new PdfNotReadyException("PDF はまだ生成されていません（" + id + "）。"));
     String fileName = SheetFileName.of(definitionService.getDefinition().display().fileName(), sheet.getUserName(),
         LocalDate.now(), "pdf");
     return new Download(fileName, pdf.getContent());
@@ -96,7 +96,7 @@ public class SheetPdfService {
       executor.execute(() -> generate(id));
     } catch (TaskRejectedException e) {
       generating.remove(id);
-      log.warn("PDF の待ち行列が満杯のため、生成を断りました（シート：{}）", id);
+      log.warn("PDF 生成のキューが満杯のため、リクエストを拒否しました（シート：{}）", id);
     }
   }
 
@@ -106,7 +106,7 @@ public class SheetPdfService {
     } catch (Exception e) {
       log.warn("PDF の生成に失敗しました（シート：{}）", id, e);
     } finally {
-      // 保存のコミットの後に消す。先に消すと、その間の /status が failed になる
+      // 保存のコミット後に削除する。先に削除すると、その間の /status が failed になる
       generating.remove(id);
     }
   }

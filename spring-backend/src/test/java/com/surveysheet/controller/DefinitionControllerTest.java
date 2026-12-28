@@ -40,7 +40,7 @@ class DefinitionControllerTest {
   private SheetConfig sheetConfig;
 
   @Test
-  @DisplayName("GET /api/survey - 版・設問・表示設定・アイコンの URL・入力の上限を返す")
+  @DisplayName("GET /api/survey - バージョン・設問・表示設定・アイコンの URL・入力の上限を返す")
   void returnsDefinition() throws Exception {
     Definition definition = new Definition("abc",
         new Definition.Survey(List.of(

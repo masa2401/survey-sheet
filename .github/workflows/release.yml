@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags: ['v*']
-  # 公開はせず、イメージのビルドと一式の動作の確認だけを行う
+  # 公開はせず、イメージのビルドと設定ファイル一式の動作確認だけを行う
   workflow_dispatch:
 
 permissions:
@@ -33,15 +33,15 @@ jobs:
         run: |
           number='(0|[1-9][0-9]*)'
           if [[ ! "$GITHUB_REF_NAME" =~ ^v$number\.$number\.$number$ ]]; then
-            echo "::error::タグは v1.0.0 の形にしてください（今のタグ：$GITHUB_REF_NAME）。"
+            echo "::error::タグは v1.0.0 の形式にしてください（現在のタグ：$GITHUB_REF_NAME）。"
             exit 1
           fi
           if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::main に入っていないコミットにタグが付いています。"
+            echo "::error::main に含まれていないコミットにタグが付いています。"
             exit 1
           fi
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            echo "::error::$GITHUB_REF_NAME のリリースは、すでにあります（下書きを含む）。"
+            echo "::error::$GITHUB_REF_NAME のリリースはすでに存在します（下書きを含む）。"
             exit 1
           fi
 
@@ -54,7 +54,7 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:$version" >> "$GITHUB_ENV"
 
-      # ARM のイメージの組み立て（ユーザーの追加）に使う
+      # ARM イメージのビルド（ユーザーの追加）に使う
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 

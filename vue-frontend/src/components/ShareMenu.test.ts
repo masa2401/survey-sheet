@@ -68,7 +68,7 @@ describe('ShareMenu', () => {
     vi.useRealTimers()
   })
 
-  it('開くと、印刷・CSV・URL・PDF の4つを出す。開いただけでは何も保存しない', async () => {
+  it('開くと、印刷・CSV・URL・PDF の4つを表示する。開いただけでは何も保存しない', async () => {
     const user = userEvent.setup()
     const { emitted } = renderShareMenu()
 
@@ -86,7 +86,7 @@ describe('ShareMenu', () => {
     expect(emitted('save')).toBeUndefined()
   })
 
-  it('「印刷する」でブラウザの印刷を開く', async () => {
+  it('「印刷する」を押すと、ブラウザの印刷を開く', async () => {
     window.print = vi.fn()
     const user = userEvent.setup()
     renderShareMenu()
@@ -99,7 +99,7 @@ describe('ShareMenu', () => {
 
   // ─── URL の共有 ───────────────────────────────────────────────
 
-  it('「URL共有」を押すと、メニューを閉じて、保存したシートの URL をダイアログに出す', async () => {
+  it('「URL共有」を押すと、メニューを閉じて、保存したシートの URL をダイアログに表示する', async () => {
     const user = userEvent.setup()
     renderShareMenu()
     await openMenu(user)
@@ -123,9 +123,9 @@ describe('ShareMenu', () => {
     await waitFor(() => expect(trigger()).toHaveFocus())
   })
 
-  // ─── 保存の前後の知らせ ───────────────────────────────────────
+  // ─── 保存の前後のイベント ─────────────────────────────────────
 
-  it('保存の前と、保存できた後に、親へ知らせる', async () => {
+  it('保存の直前に save を、保存の完了後に saved を発行する', async () => {
     const user = userEvent.setup()
     const { emitted } = renderShareMenu()
     await openMenu(user)
@@ -136,7 +136,7 @@ describe('ShareMenu', () => {
     await waitFor(() => expect(emitted('saved')).toHaveLength(1))
   })
 
-  it('保存に失敗したら、保存できたとは知らせず、メニューも開いたままにする', async () => {
+  it('保存に失敗した場合、saved を発行せず、メニューも開いたままにする', async () => {
     vi.spyOn(apiUtils, 'shareSheet').mockResolvedValue({ status: 'error' })
     const user = userEvent.setup()
     const { emitted } = renderShareMenu()
@@ -155,7 +155,7 @@ describe('ShareMenu', () => {
   it.each([
     ['CSVとして保存', '/api/sheets/sheet-1/csv'],
     ['PDFとして保存', '/api/sheets/sheet-1/pdf'],
-  ])('「%s」を押すと自動でダウンロードし、2秒後にメニューを閉じる', async (name, url) => {
+  ])('「%s」を押すと、自動でダウンロードし、2秒後にメニューを閉じる', async (name, url) => {
     vi.useFakeTimers()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     renderShareMenu()
@@ -171,7 +171,7 @@ describe('ShareMenu', () => {
     expect(menu()).not.toBeInTheDocument()
   })
 
-  it('PDF ができる前にメニューを閉じても、できたらダウンロードする', async () => {
+  it('PDF の生成中にメニューを閉じても、生成が完了するとダウンロードする', async () => {
     vi.useFakeTimers()
     vi.spyOn(apiUtils, 'fetchPdfStatus')
       .mockResolvedValueOnce('generating')
@@ -192,7 +192,7 @@ describe('ShareMenu', () => {
 
   // ─── 名前が未入力 ─────────────────────────────────────────────
 
-  it('名前が無ければ、押してもメニューを開かず、名前の入力欄まで戻す', async () => {
+  it('名前が未入力の場合、押してもメニューを開かず、名前の入力欄がある最上部までスクロールする', async () => {
     const user = userEvent.setup()
     renderShareMenu('')
     expect(trigger()).toHaveAttribute('aria-disabled', 'true')

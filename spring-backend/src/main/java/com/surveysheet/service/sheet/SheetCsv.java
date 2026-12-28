@@ -8,10 +8,10 @@ import java.util.stream.Collectors;
 
 import com.surveysheet.service.definition.Display;
 
-/** シートの CSV のファイル名と中身。保存した文言つきの回答と、今の表示設定から作る */
+/** シートの CSV のファイル名と内容。保存した文言つきの回答と、現在の表示設定から作る */
 public record SheetCsv(String fileName, String content) {
 
-  // Excel が UTF-8 として読むように付ける
+  // Excel に UTF-8 として認識させるために付ける
   private static final String BOM = "\uFEFF";
 
   private static final Pattern FORMULA_PREFIX = Pattern.compile("^[=+\\-@\\t\\r]");

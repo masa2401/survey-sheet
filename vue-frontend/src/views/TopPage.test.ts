@@ -31,7 +31,7 @@ const withGroups = (filter: (selectable: boolean) => boolean): Definition => ({
   survey: { groups: testDefinition.survey.groups.filter((group) => filter(group.selectable)) },
 })
 
-// ツールチップの表示の動きは e2e で確かめる。ここでは中身をそのまま出す
+// ツールチップの表示の動作は e2e で検証する。ここでは内容をそのまま表示する
 const PASS_THROUGH_STUB = { template: '<div><slot /></div>' }
 
 const firstCheckbox = () => screen.getByRole('checkbox', { name: '選べるグループ1' })
@@ -69,7 +69,7 @@ describe('TopPage', () => {
 
   // ─── グループのカード ────────────────────────────────────────────
 
-  it('選べるグループだけを、定義の順にカードで出す', () => {
+  it('選べるグループだけを、定義の順にカードで表示する', () => {
     renderTopPage()
 
     expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([
@@ -78,7 +78,7 @@ describe('TopPage', () => {
     ])
   })
 
-  it('選ぶ欄の見出しは、表示設定の見出しを出す', () => {
+  it('グループの選択欄に、表示設定の見出しを表示する', () => {
     renderTopPage()
 
     expect(
@@ -86,19 +86,19 @@ describe('TopPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('説明のあるグループは、説明をカードに結び付ける', () => {
+  it('説明のあるグループは、説明をカードに関連付ける', () => {
     renderTopPage()
 
     expect(firstCheckbox()).toHaveAccessibleDescription('1つ目の選べるグループの説明')
   })
 
-  it('説明が null のグループは、説明を出さず、結び付けもしない', () => {
+  it('説明が null のグループは、説明を表示せず、関連付けもしない', () => {
     renderTopPage()
 
     expect(secondCheckbox()).not.toHaveAttribute('aria-describedby')
   })
 
-  it('アイコンの URL があるグループだけ、カードにアイコンを出す', () => {
+  it('アイコンの URL があるグループだけ、カードにアイコンを表示する', () => {
     const { container } = renderTopPage()
 
     const icons = container.querySelectorAll<HTMLElement>('[data-slot="survey-icon"]')
@@ -107,7 +107,7 @@ describe('TopPage', () => {
     ])
   })
 
-  it('カードを選ぶとストアに足し、外すとストアから消す', async () => {
+  it('カードを選ぶとストアに追加し、外すとストアから削除する', async () => {
     const user = userEvent.setup()
     renderTopPage()
     const store = useAnswerStore()
@@ -121,22 +121,22 @@ describe('TopPage', () => {
     expect(store.selectedGroupIds).toEqual([])
   })
 
-  it('選んだグループは、開いたときから選んだ状態で出す', () => {
+  it('選択済みのグループは、ページを開いた時点で選択状態にする', () => {
     renderTopPage(['second'])
 
     expect(secondCheckbox()).toBeChecked()
     expect(firstCheckbox()).not.toBeChecked()
   })
 
-  // ─── 補足・看板・選ぶ欄の有無 ────────────────────────────────────
+  // ─── 補足・バナー・グループの選択欄の有無 ────────────────────────
 
-  it('全員が回答するグループがあれば、選ばない場合の補足を出す', () => {
+  it('全員が回答するグループがある場合、選択しない場合の補足を表示する', () => {
     renderTopPage()
 
     expect(screen.getByText('選択しない場合は、共通の質問のみ表示されます')).toBeInTheDocument()
   })
 
-  it('全員が回答するグループが無ければ、補足を出さない', () => {
+  it('全員が回答するグループが無い場合、補足を表示しない', () => {
     vi.mocked(getDefinition).mockReturnValue(withGroups((selectable) => selectable))
     renderTopPage()
 
@@ -145,7 +145,7 @@ describe('TopPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('選べるグループが無ければ、選ぶ欄ごと出さない', () => {
+  it('選べるグループが無い場合、グループの選択欄を表示しない', () => {
     vi.mocked(getDefinition).mockReturnValue(withGroups((selectable) => !selectable))
     renderTopPage()
 
@@ -153,7 +153,7 @@ describe('TopPage', () => {
     expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
   })
 
-  it('看板は、段落ごとに出す', () => {
+  it('バナーを、段落ごとに表示する', () => {
     vi.mocked(getDefinition).mockReturnValue({
       ...testDefinition,
       display: {
@@ -167,7 +167,7 @@ describe('TopPage', () => {
     expect(Array.from(paragraphs, (p) => p.textContent?.trim())).toEqual(['1段落目', '2段落目'])
   })
 
-  it('看板が無ければ、看板の場所を出さない', () => {
+  it('バナーが無い場合、バナーの領域を表示しない', () => {
     const { container } = renderTopPage()
 
     expect(container.querySelector('[data-slot="top-banner"]')).toBeNull()
@@ -175,7 +175,7 @@ describe('TopPage', () => {
 
   // ─── 開始ボタン ──────────────────────────────────────────────────
 
-  it('「アンケートを開始」を押すと /survey へ移る', async () => {
+  it('「アンケートを開始」を押すと /survey へ遷移する', async () => {
     const user = userEvent.setup()
     renderTopPage()
 
@@ -184,7 +184,7 @@ describe('TopPage', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe(ROUTES.SURVEY))
   })
 
-  it('全員が回答するグループが無く、何も選んでいなければ、押しても移らず、1枚目のカードへフォーカスを移す', async () => {
+  it('全員が回答するグループが無く、何も選んでいない場合、押しても遷移せず、1枚目のカードへフォーカスを移す', async () => {
     vi.mocked(getDefinition).mockReturnValue(withGroups((selectable) => selectable))
     const user = userEvent.setup()
     renderTopPage()
@@ -197,7 +197,7 @@ describe('TopPage', () => {
     expect(router.currentRoute.value.path).toBe(ROUTES.TOP)
   })
 
-  it('全員が回答するグループが無くても、1つ選べば開始できる', async () => {
+  it('全員が回答するグループが無くても、1つ選ぶと開始できる', async () => {
     vi.mocked(getDefinition).mockReturnValue(withGroups((selectable) => selectable))
     const user = userEvent.setup()
     renderTopPage()
@@ -208,9 +208,9 @@ describe('TopPage', () => {
     await waitFor(() => expect(router.currentRoute.value.path).toBe(ROUTES.SURVEY))
   })
 
-  // ─── 版が変わったときの一文 ──────────────────────────────────────
+  // ─── バージョンが変わったことを伝えるメッセージ ──────────────────
 
-  it('版が変わって回答を戻したときは、一文を出し、印を下ろす', () => {
+  it('バージョンが変わって回答を初期値に戻した場合、メッセージを表示し、フラグを解除する', () => {
     vi.mocked(wasReset).mockReturnValue(true)
     renderTopPage()
 
@@ -220,7 +220,7 @@ describe('TopPage', () => {
     expect(clearReset).toHaveBeenCalled()
   })
 
-  it('戻していなければ、一文を出さない', () => {
+  it('回答を初期値に戻していない場合、メッセージを表示しない', () => {
     renderTopPage()
 
     expect(

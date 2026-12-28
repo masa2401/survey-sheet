@@ -36,7 +36,7 @@ describe('useSheetSave', () => {
 
   const save = () => useSheetSave({ onSave, onSaved })(send)
 
-  it('ストアの回答を送り、応答を返す', async () => {
+  it('ストアの回答を送信し、応答を返す', async () => {
     const store = useAnswerStore()
 
     expect(await save()).toEqual({ id: 'sheet-1' })
@@ -50,7 +50,7 @@ describe('useSheetSave', () => {
     expect(onSaved).toHaveBeenCalledOnce()
   })
 
-  it('onSave で確定した名前を送る', async () => {
+  it('onSave で確定した名前を送信する', async () => {
     onSave.mockImplementation(() => useAnswerStore().setUserName('山田太郎'))
 
     await save()
@@ -58,7 +58,7 @@ describe('useSheetSave', () => {
     expect(send.mock.calls[0]![0].userName).toBe('山田太郎')
   })
 
-  it('続けて保存しても、回答が変わらなければ同じ冪等キーを送る', async () => {
+  it('続けて保存しても、回答が変わらない場合は同じ冪等キーを送信する', async () => {
     await save()
     await save()
 
@@ -66,14 +66,14 @@ describe('useSheetSave', () => {
     expect(keys[1]).toBe(keys[0])
   })
 
-  it('失敗したら null を返し、保存できたことにしない', async () => {
+  it('失敗した場合、null を返し、onSaved を呼ばない', async () => {
     send.mockResolvedValue({ status: 'error' })
 
     expect(await save()).toBeNull()
     expect(onSaved).not.toHaveBeenCalled()
   })
 
-  it('冪等キーが食い違ったら、作り直して1回だけ送り直す', async () => {
+  it('冪等キーが競合した場合、作り直して1回だけ再送信する', async () => {
     send.mockResolvedValueOnce({ status: 'keyConflict' })
 
     expect(await save()).toEqual({ id: 'sheet-1' })
@@ -84,14 +84,14 @@ describe('useSheetSave', () => {
     expect(keys[1]).toBe(useAnswerStore().idempotencyKey)
   })
 
-  it('送り直しても食い違うときは、それ以上送らずに失敗にする', async () => {
+  it('再送信しても競合する場合、それ以上送信せずに失敗とする', async () => {
     send.mockResolvedValue({ status: 'keyConflict' })
 
     expect(await save()).toBeNull()
     expect(send).toHaveBeenCalledTimes(2)
   })
 
-  it('待つ間に回答が変わったら、前の回答の応答を受け取らない', async () => {
+  it('応答を待つ間に回答が変わった場合、変更前の回答の応答を使わない', async () => {
     send.mockImplementation(async () => {
       useAnswerStore().setItemValue(itemKey('common', 1, 1), 5)
       return SUCCESS
@@ -101,7 +101,7 @@ describe('useSheetSave', () => {
     expect(onSaved).not.toHaveBeenCalled()
   })
 
-  it('バージョンが違ったら、新しい定義で読み込み直し、終わるまで応答を返さない', async () => {
+  it('バージョンが異なる場合、新しい定義で再読み込みし、終わるまで応答を返さない', async () => {
     send.mockResolvedValue({ status: 'versionMismatch' })
     const settled = vi.fn()
 

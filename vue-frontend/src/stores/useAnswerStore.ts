@@ -4,7 +4,7 @@ import { defineStore } from 'pinia'
 
 import { getDefinition } from '@/utils/definition'
 
-// crypto.randomUUID() は HTTPS か localhost でしか使えないため、getRandomValues から UUID（版4）を作る
+// crypto.randomUUID() は HTTPS か localhost でしか使えないため、getRandomValues から UUID v4 を生成する
 const createIdempotencyKey = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   bytes[6] = (bytes[6]! & 0x0f) | 0x40
@@ -22,9 +22,9 @@ export const useAnswerStore = defineStore(
     // ─── State ─────────────────────────────────────────────────────
 
     const userName = ref<string>('')
-    /** TOP で選んだグループ。全員が回答するグループは持たない */
+    /** TOP で選んだグループ。全員が回答するグループは含まない */
     const selectedGroupIds = ref<string[]>([])
-    /** チェックした項目と評価。評価が未選択なら null */
+    /** チェックした項目と評価。評価が未選択の場合は null */
     const checkedItems = ref<Record<string, number | null>>({})
     const version = ref<string>(getDefinition()?.version ?? '')
     const idempotencyKey = ref<string>(createIdempotencyKey())

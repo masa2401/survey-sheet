@@ -1,10 +1,10 @@
 import { useAnswerStore } from '@/stores/useAnswerStore'
 import { getDefinition } from '@/utils/definition'
 
-// 戻したことの印。ブラウザには保存しないので、再読み込みで消える
+// 回答を初期値に戻したことを示すフラグ。ブラウザには保存しないため、再読み込みで消える
 let reset = false
 
-/** ブラウザに残った回答の版が今の定義と違えば、名前を含めてすべて初期値に戻す。pinia を使い始めた後に呼ぶ */
+/** ブラウザに保存された回答のバージョンが現在の定義と異なる場合、名前を含めてすべて初期値に戻す。pinia の登録後に呼ぶこと */
 export const checkVersion = (): void => {
   const definition = getDefinition()
   if (!definition) return
@@ -15,8 +15,8 @@ export const checkVersion = (): void => {
 }
 
 /**
- * 使っている途中でバージョンが変わったとき（409）に、ページを読み込み直して新しい定義を使う。
- * バージョンを空にしておくので、読み込み直した後の checkVersion で必ず初期値に戻る
+ * 使用中にバージョンが変わった場合（409）に、ページを再読み込みして新しい定義を使う。
+ * バージョンを空にしておくことで、再読み込み後の checkVersion で必ず初期値に戻る
  */
 export const restartWithNewVersion = (): void => {
   useAnswerStore().version = ''

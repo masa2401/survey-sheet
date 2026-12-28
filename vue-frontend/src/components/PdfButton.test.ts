@@ -8,8 +8,8 @@ import PdfButton from './PdfButton.vue'
 
 /**
  * `ShareMenuItem` は `DropdownMenuItem` 由来で `MenuRoot` のコンテキストを要求する。
- * ここで検証したいのは state から表示・変種・可否への対応付けなので、
- * 受け取った props を DOM 属性として出すクリック駆動のスタブへ差し替える。
+ * ここで検証したいのは state から表示・フィードバック・選択の可否への対応付けなので、
+ * 受け取った props を DOM 属性として出力するクリック駆動のスタブへ差し替える。
  */
 const MENU_ITEM_STUB = {
   props: {
@@ -41,7 +41,7 @@ const progressBar = () => screen.queryByRole('progressbar', { name: 'PDFの生�
 describe('PdfButton', () => {
   // ─── 開始前 ─────────────────────────────────────
 
-  it('idle 状態では「PDFとして保存」と表示され、バーは出ない', () => {
+  it('idle 状態では「PDFとして保存」と表示され、バーは表示されない', () => {
     renderPdfButton('idle')
 
     expect(menuItem()).toHaveTextContent('PDFとして保存')

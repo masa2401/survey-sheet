@@ -19,34 +19,34 @@ const durationFromEnv = (raw: unknown, fallbackMs: number): number => {
 
 /** `generating` の間のポーリング間隔 */
 const FAST_INTERVAL_MS = durationFromEnv(import.meta.env.VITE_PDF_FAST_INTERVAL_MS, 2_000)
-/** `slow` に移ってからのポーリング間隔 */
+/** `slow` に遷移した後のポーリング間隔 */
 const SLOW_INTERVAL_MS = 5_000
-/** ここを超えたら `slow` へ。進捗バーが100%になる時刻でもある */
+/** この時間を超えると `slow` に遷移する。進捗バーが100%になる時間でもある */
 const SLOW_THRESHOLD_MS = 20_000
-/** 通算の打ち切り時間。バックエンドが failed を返さないまま終わらないときの受け皿 */
+/** 全体のタイムアウト。バックエンドが failed を返さないまま終わらない場合に備える */
 const TIMEOUT_MS = 60_000
 /** 進捗バーの更新間隔 */
 const PROGRESS_TICK_MS = 200
-/** 一時的な不調（5xx・通信エラー）を許容する連続回数。これに達したら `error` */
+/** 一時的なエラー（5xx・通信エラー）を許容する連続回数。この回数に達すると `error` に遷移する */
 const MAX_UNAVAILABLE_COUNT = 3
-/** `ready` を見せておく時間。過ぎたら `idle` に戻し、もう一度押せるようにする */
+/** `ready` を表示する時間。経過後は `idle` に戻し、再度押せるようにする */
 const READY_DISPLAY_MS = 2_000
 
 export interface UsePdfStatusReturn {
   state: Ref<PdfState>
   /** 0〜100。`SLOW_THRESHOLD_MS` を100%として経過時間から算出する */
   progress: ComputedRef<number>
-  /** PDF を頼む。失敗の後のやり直しも同じ操作で、処理中と完了の表示の間は何もしない */
+  /** PDF の生成をリクエストする。失敗後の再試行にも使う。処理中と完了の表示中は何もしない */
   request: () => Promise<void>
 }
 
 /**
- * シートを保存して PDF の生成を頼み、できるまで状態を確かめる。できたら `onReady` を1回呼ぶ。
+ * シートを保存して PDF の生成をリクエストし、完了するまで状態を確認する。完了すると `onReady` を1回呼ぶ。
  *
  * 進捗の実値は取得できないため、バーは経過時間ベースの目安として扱う。
  * 想定時間を超えた場合は `slow` に切り替えて文言で伝える。
  *
- * メニューを閉じても続くよう、開閉に依らず生存する側（`ShareMenu`）で呼ぶこと。
+ * メニューを閉じても処理が続くよう、開閉に関係なくマウントされている `ShareMenu` で呼ぶこと。
  */
 export const usePdfStatus = (
   save: SaveSheet,
@@ -57,7 +57,7 @@ export const usePdfStatus = (
 
   let timers: ReturnType<typeof setTimeout>[] = []
   let tickTimer: ReturnType<typeof setInterval> | undefined
-  /** 打ち切りやアンマウントの後に、遅れて返ってきた応答を弾くための世代番号 */
+  /** タイムアウトやアンマウントの後に、遅れて返ってきた応答を無視するための世代番号 */
   let runToken = 0
 
   const progress = computed<number>(() =>

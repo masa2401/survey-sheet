@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 /** CSV と PDF のファイル名を、表示設定の fileName から組み立てる */
 public final class SheetFileName {
 
-  // fileName のスキーマが断っている文字と同じ組
+  // fileName のスキーマで禁止している文字と揃える
   private static final Pattern UNSAFE = Pattern.compile("[\\\\/:*?\"<>|\\p{Cc}]");
 
   private static final Pattern PLACEHOLDER = Pattern.compile("\\{(name|date)\\}");

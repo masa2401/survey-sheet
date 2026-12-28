@@ -29,7 +29,7 @@ const store = useAnswerStore()
 const t = useTexts()
 const { visitTop, visitSurvey } = useNavigation()
 
-// 読み込みに失敗したときは App.vue が失敗の画面を出すので、この画面では定義がある
+// 定義の読み込みに失敗した場合は App.vue がエラー画面を表示するため、このページでは定義が必ず存在する
 const definition = getDefinition()!
 const levelCount = definition.display.scale.levels.length
 // スキーマの規則で、見出しは必ず {name} で始まる
@@ -50,7 +50,7 @@ const isSharedView = sharedId !== null
 
 const iconUrl = (groupId: string): string | null => definition.icons.groups[groupId] ?? null
 
-// Gotenberg は書体の読み込みしか待たないので、アイコンの画像を読み終えてから準備ができたことにする
+// Gotenberg はフォントの読み込みしか待たないため、アイコンの画像の読み込みが終わってから準備完了とする
 const isPdfReady = ref<boolean>(false)
 
 const showGroups = async (sheetGroups: SheetGroup[]): Promise<void> => {
@@ -103,9 +103,9 @@ const nameHeading = useTemplateRef<InstanceType<typeof EditableNameHeading>>('na
 
 <!--
   `data-pdf-ready` / `data-pdf-error` は、Gotenberg が描画完了を判定するための契約属性。
-  判定の式（GotenbergPdfRenderer.java の WAIT_FOR_EXPRESSION）はこの2つだけを見るため、
+  判定式（GotenbergPdfRenderer.java の WAIT_FOR_EXPRESSION）はこの2つだけを参照するため、
   レイアウト都合でクラス名や構造を変えても壊れない。属性名の変更・削除を行う場合は
-  判定の式も同時に変更すること。
+  判定式も同時に変更すること。
   ErrorPanel は単一ルートの子コンポーネントのため、`data-pdf-error` はルート要素へフォールスルーする。
 -->
 <template>

@@ -17,7 +17,7 @@ public record DefinitionError(String file, List<String> locations, String messag
     return new DefinitionError(file, List.of(location), message);
   }
 
-  /** 定義の値をエラーの文に入れるときは、必ずここを通す。制御文字を {@code \n} や {@code \u001b} の表記に置き換える */
+  /** 定義の値をエラーメッセージに含める場合は、必ずこのメソッドを通す。制御文字を {@code \n} や {@code \u001b} の表記に置き換える */
   static String visible(String value) {
     StringBuilder sb = new StringBuilder();
     value.codePoints().forEach(cp -> {
@@ -35,7 +35,7 @@ public record DefinitionError(String file, List<String> locations, String messag
     return sb.toString();
   }
 
-  /** 起動を止めるときに出す、エラーの一覧の文。場所はすべて「ファイル の 場所」の形にする */
+  /** 起動を止める場合に表示する、エラー一覧のメッセージ。場所はすべて「ファイル の 場所」の形式にする */
   public static String report(List<DefinitionError> errors) {
     String body = errors.stream()
         .map(DefinitionError::format)

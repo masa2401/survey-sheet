@@ -45,7 +45,7 @@ describe('ShareUrlButton', () => {
   const renderButton = () =>
     render(Host, { props: { save }, global: { stubs: { 'font-awesome-icon': true } } })
 
-  it('押すまでは「URL共有」と表示し、保存もしない', async () => {
+  it('押すまでは「URL共有」と表示し、保存しない', async () => {
     renderButton()
 
     expect(await findMenuItem()).toHaveTextContent('URL共有')
@@ -62,7 +62,7 @@ describe('ShareUrlButton', () => {
     expect(emitted('shared')).toEqual([[SHARE_URL]])
   })
 
-  it('保存中は「保存中...」と表示し、続けて押しても1回しか保存しない', async () => {
+  it('保存中は「保存中...」と表示し、連続で押しても1回しか保存しない', async () => {
     save.mockReturnValue(new Promise(() => {}))
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     renderButton()
@@ -74,7 +74,7 @@ describe('ShareUrlButton', () => {
     expect(save).toHaveBeenCalledOnce()
   })
 
-  it('保存に失敗したら、URL を渡さずに失敗を2秒表示し、元の表示へ戻る', async () => {
+  it('保存に失敗した場合、URL を渡さずに失敗を2秒表示し、元の表示へ戻る', async () => {
     vi.useFakeTimers()
     save.mockResolvedValue(null)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

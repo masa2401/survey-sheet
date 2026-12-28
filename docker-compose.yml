@@ -61,7 +61,7 @@ services:
       - ./spring-backend:/app
       - backend_target:/app/target/
       - ~/.m2:/root/.m2
-      # pom.xml の ../schema が、コンテナの中では /schema を指す
+      # pom.xml の ../schema は、コンテナ内では /schema を指す
       - ./schema:/schema:ro
       - ./surveys:/surveys:ro
     depends_on:
@@ -88,11 +88,11 @@ services:
     depends_on:
       - backend
 
-  # ポートは外に出さず、バックエンドだけが http://gotenberg:3000 で呼ぶ
+  # ポートは公開せず、バックエンドだけが http://gotenberg:3000 で接続する
   gotenberg:
     image: gotenberg/gotenberg:9.12.0-chromium
     container_name: app_gotenberg
-    # compose の中の名前はプライベートなアドレスなので、開いてよい URL として明示する
+    # compose のサービス名はプライベートアドレスに解決されるため、アクセスを許可する URL として明示する
     command:
       - gotenberg
       - '--chromium-allow-list=^http://frontend:5173/.*'

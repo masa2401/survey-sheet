@@ -8,7 +8,7 @@ import java.util.function.Function;
 
 import tools.jackson.databind.JsonNode;
 
-/** survey.json の、スキーマで表せない規則。スキーマの検証を通った定義に使う */
+/** survey.json の、スキーマで表せない規則。スキーマの検証を通過した定義に適用する */
 final class SurveyRules {
 
   static final List<String> GROUP_ARRAYS = List.of("alwaysShownGroups", "selectableGroups");
@@ -72,7 +72,7 @@ final class SurveyRules {
     return violations;
   }
 
-  // 比べ方は完全一致。重複する値のすべての場所を、1つのエラーにまとめる
+  // 完全一致で比較する。重複する値のすべての場所を、1つのエラーにまとめる
   private static void duplicates(List<Located> entries, String key, Function<String, String> message,
       List<Violation> violations) {
     Map<String, List<KeyPath>> byValue = new LinkedHashMap<>();

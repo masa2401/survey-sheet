@@ -13,7 +13,7 @@
     {
       "name": "sheet.expiry-days",
       "type": "java.lang.Integer",
-      "description": "保存したシートを消すまでの日数（1〜365）"
+      "description": "保存したシートを削除するまでの日数（1〜365）"
     },
     {
       "name": "app.public-url",
@@ -23,7 +23,7 @@
     {
       "name": "app.pdf-page-url",
       "type": "java.lang.String",
-      "description": "Gotenberg から見た画面の URL。未設定なら app.public-url と同じ"
+      "description": "Gotenberg から見た画面の URL。未設定の場合は app.public-url と同じ"
     },
     {
       "name": "app.gotenberg-url",
@@ -33,12 +33,12 @@
     {
       "name": "pdf.max-concurrency",
       "type": "java.lang.Integer",
-      "description": "Gotenberg に同時に頼む数（1〜6）"
+      "description": "Gotenberg への同時リクエスト数（1〜6）"
     },
     {
       "name": "pdf.max-queue-size",
       "type": "java.lang.Integer",
-      "description": "PDF の生成の順番を待てる数（0〜100）"
+      "description": "PDF 生成のキューの上限（0〜100）"
     }
   ]
 }

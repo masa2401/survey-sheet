@@ -50,7 +50,7 @@ public class SheetController {
     return new ShareSheetResponse(sheet.getId(), sheetUrls.share(sheet.getId()));
   }
 
-  /** 保存の後は、PDF の状態（生成中・完了・失敗）によらず 202 を返す */
+  /** 保存後は、PDF の状態（生成中・完了・失敗）に関係なく 202 を返す */
   @PostMapping("/pdf")
   public ResponseEntity<DownloadSheetResponse> pdf(@RequestBody @Valid SaveSheetRequest request) {
     Sheet sheet = sheetPdfService.request(request);

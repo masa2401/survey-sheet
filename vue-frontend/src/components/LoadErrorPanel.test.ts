@@ -21,13 +21,13 @@ describe('LoadErrorPanel', () => {
     ).toBeInTheDocument()
   })
 
-  it('ボタンは「再読み込み」だけを置く', () => {
+  it('ボタンは「再読み込み」だけを表示する', () => {
     renderPanel()
 
     expect(screen.getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['再読み込み'])
   })
 
-  it('「再読み込み」を押すと、ページを読み込み直す', async () => {
+  it('「再読み込み」を押すと、ページを再読み込みする', async () => {
     const reload = vi.fn()
     vi.stubGlobal('location', { reload })
     const user = userEvent.setup()
@@ -38,7 +38,7 @@ describe('LoadErrorPanel', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('Gotenberg が描画の失敗と判定できるよう、data-pdf-error を付ける', () => {
+  it('Gotenberg が描画の失敗と判定できるよう、data-pdf-error を付与する', () => {
     renderPanel()
 
     const heading = screen.getByRole('heading', { name: '読み込みに失敗しました' })

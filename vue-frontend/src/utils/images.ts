@@ -1,4 +1,4 @@
-/** 画像を読み終えるまで待つ。読めない画像があっても、待ち続けずに終える */
+/** 画像の読み込みが終わるまで待つ。読み込めない画像があっても、待ち続けずに完了する */
 export const waitForImages = async (urls: string[]): Promise<void> => {
   await Promise.all(
     urls.map(

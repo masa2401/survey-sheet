@@ -45,7 +45,7 @@ describe('TheHeader', () => {
     expect(screen.getByText('テストのアンケート')).toBeInTheDocument()
   })
 
-  it('表示設定のアイコンを、アプリ名の横に出す', async () => {
+  it('表示設定のアイコンを、アプリ名の横に表示する', async () => {
     const router = await buildRouter()
     const { container } = renderHeader(router)
 
@@ -54,7 +54,7 @@ describe('TheHeader', () => {
     )
   })
 
-  it('アイコンの URL が無ければ、アイコンを出さない', async () => {
+  it('アイコンの URL が無い場合、アイコンを表示しない', async () => {
     vi.mocked(getDefinition).mockReturnValue({
       ...testDefinition,
       icons: { ...testDefinition.icons, app: null },
@@ -88,7 +88,7 @@ describe('TheHeader', () => {
     expect(pushSpy).not.toHaveBeenCalled()
   })
 
-  it('読み込みに失敗したときは、固定のアプリ名を、押せない見出しとして表示する', async () => {
+  it('定義の読み込みに失敗した場合、固定のアプリ名を、押せない見出しとして表示する', async () => {
     vi.mocked(getDefinition).mockReturnValue(null)
     const router = await buildRouter('/survey')
     const { container } = renderHeader(router)

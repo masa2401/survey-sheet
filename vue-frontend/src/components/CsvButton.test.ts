@@ -45,7 +45,7 @@ describe('CsvButton', () => {
   const renderButton = () =>
     render(Host, { props: { save }, global: { stubs: { 'font-awesome-icon': true } } })
 
-  it('押すまでは「CSVとして保存」と表示し、保存もしない', async () => {
+  it('押すまでは「CSVとして保存」と表示し、保存しない', async () => {
     renderButton()
 
     expect(await findMenuItem()).toHaveTextContent('CSVとして保存')
@@ -53,7 +53,7 @@ describe('CsvButton', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
-  it('押すとシートを保存し、できた CSV をダウンロードする', async () => {
+  it('押すとシートを保存し、生成された CSV をダウンロードする', async () => {
     const user = userEvent.setup()
     renderButton()
 
@@ -65,7 +65,7 @@ describe('CsvButton', () => {
     expect(await findMenuItem()).toHaveAttribute('data-feedback', 'success')
   })
 
-  it('保存中は「保存中...」と表示し、続けて押しても1回しか保存しない', async () => {
+  it('保存中は「保存中...」と表示し、連続で押しても1回しか保存しない', async () => {
     save.mockReturnValue(new Promise(() => {}))
     const user = userEvent.setup({ pointerEventsCheck: 0 })
     renderButton()
@@ -77,7 +77,7 @@ describe('CsvButton', () => {
     expect(save).toHaveBeenCalledOnce()
   })
 
-  it('保存に失敗したら、ダウンロードせずに失敗を表示する', async () => {
+  it('保存に失敗した場合、ダウンロードせずに失敗を表示する', async () => {
     save.mockResolvedValue(null)
     const user = userEvent.setup()
     renderButton()
@@ -98,7 +98,7 @@ describe('CsvButton', () => {
       vi.useRealTimers()
     })
 
-    it('成功の2秒後に done を送る', async () => {
+    it('成功の2秒後に done を発行する', async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const { emitted } = renderButton()
 
@@ -109,7 +109,7 @@ describe('CsvButton', () => {
       expect(emitted('done')).toHaveLength(1)
     })
 
-    it('失敗の2秒後に元の表示へ戻り、done は送らない', async () => {
+    it('失敗の2秒後に元の表示へ戻り、done は発行しない', async () => {
       save.mockResolvedValue(null)
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       const { emitted } = renderButton()

@@ -7,7 +7,7 @@ const { url } = defineProps<Props>()
 </script>
 
 <template>
-  <!-- 背景色で塗るので、ブラウザの印刷で「背景のグラフィック」を外していても消えないよう print-color-adjust を付ける -->
+  <!-- 背景色で描画するため、ブラウザの印刷設定で「背景のグラフィック」が無効でも消えないよう print-color-adjust を指定する -->
   <span
     v-if="url"
     data-slot="survey-icon"
