@@ -10,22 +10,26 @@ base=http://localhost:$APP_PORT
 
 archive=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 work=$(mktemp -d)
-cd "$work"
-tar xzf "$archive"
-cd survey-sheet
-sed 's/^DB_PASSWORD=$/DB_PASSWORD=smoke-test/' .env.example > .env
-
+started=
 cleanup() {
   code=$?
-  if [ "$code" -ne 0 ]; then
-    docker compose logs --tail 50
+  if [ -n "$started" ]; then
+    if [ "$code" -ne 0 ]; then
+      docker compose logs --tail 50
+    fi
+    docker compose down -v
   fi
-  docker compose down -v
   rm -rf "$work"
   exit "$code"
 }
 trap cleanup EXIT
 
+cd "$work"
+tar xzf "$archive"
+cd survey-sheet
+sed 's/^DB_PASSWORD=$/DB_PASSWORD=smoke-test/' .env.example > .env
+
+started=1
 echo "== 検証コマンド"
 docker compose run --rm validate
 
@@ -54,4 +58,4 @@ echo "$status"
 curl -fsS -o sheet.pdf "$base/api/sheets/$id/pdf"
 [ "$(head -c 5 sheet.pdf)" = '%PDF-' ]
 
-echo "すべて確かめました"
+echo "チェック完了"

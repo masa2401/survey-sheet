@@ -1,6 +1,7 @@
 package com.surveysheet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -8,6 +9,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,6 +52,19 @@ class ValidateCommandTest {
 
     assertThat(run(dir.toString())).isEqualTo(1);
     assertThat(err()).startsWith("定義ファイルに 2 件の間違いがあります。\n\n");
+    assertThat(out()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("定義ファイルを開けなければ、場所と確かめることを伝え、1 で終わる")
+  void reportsUnreadableFile(@TempDir Path dir) throws IOException {
+    Path survey = Files.writeString(dir.resolve("survey.json"), "{}");
+    Files.writeString(dir.resolve("display.json"), "{}");
+    Files.setPosixFilePermissions(survey, Set.of());
+    assumeFalse(Files.isReadable(survey), "root で動かすと、権限が無くても読める");
+
+    assertThat(run(dir.toString())).isEqualTo(1);
+    assertThat(err()).isEqualTo("定義ファイルを読めませんでした（" + survey + "）。権限やファイルの状態を確かめてください。\n");
     assertThat(out()).isEmpty();
   }
 
