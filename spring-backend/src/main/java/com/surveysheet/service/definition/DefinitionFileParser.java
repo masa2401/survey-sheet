@@ -1,7 +1,6 @@
 package com.surveysheet.service.definition;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharsetDecoder;
@@ -13,6 +12,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import com.surveysheet.exception.StartupException;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
@@ -38,7 +39,7 @@ final class DefinitionFileParser {
     try {
       return Files.readAllBytes(file);
     } catch (IOException e) {
-      throw new UncheckedIOException(e);
+      throw new StartupException("定義ファイルを読み込めませんでした（" + file + "）。読み取り権限やファイルの状態を確認してください。", e);
     }
   }
 
