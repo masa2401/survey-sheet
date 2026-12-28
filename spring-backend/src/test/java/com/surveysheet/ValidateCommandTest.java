@@ -56,15 +56,15 @@ class ValidateCommandTest {
   }
 
   @Test
-  @DisplayName("定義ファイルを開けなければ、場所と確かめることを伝え、1 で終わる")
+  @DisplayName("定義ファイルを読み込めない場合、エラーメッセージを出力して終了コード 1 を返す")
   void reportsUnreadableFile(@TempDir Path dir) throws IOException {
     Path survey = Files.writeString(dir.resolve("survey.json"), "{}");
     Files.writeString(dir.resolve("display.json"), "{}");
     Files.setPosixFilePermissions(survey, Set.of());
-    assumeFalse(Files.isReadable(survey), "root で動かすと、権限が無くても読める");
+    assumeFalse(Files.isReadable(survey), "root ユーザーは権限に関係なく読み取れるためスキップ");
 
     assertThat(run(dir.toString())).isEqualTo(1);
-    assertThat(err()).isEqualTo("定義ファイルを読めませんでした（" + survey + "）。権限やファイルの状態を確かめてください。\n");
+    assertThat(err()).isEqualTo("定義ファイルを読み込めませんでした（" + survey + "）。読み取り権限やファイルの状態を確認してください。\n");
     assertThat(out()).isEmpty();
   }
 

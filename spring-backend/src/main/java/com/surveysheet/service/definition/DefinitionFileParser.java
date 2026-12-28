@@ -39,7 +39,7 @@ final class DefinitionFileParser {
     try {
       return Files.readAllBytes(file);
     } catch (IOException e) {
-      throw new StartupException("定義ファイルを読めませんでした（" + file + "）。権限やファイルの状態を確かめてください。", e);
+      throw new StartupException("定義ファイルを読み込めませんでした（" + file + "）。読み取り権限やファイルの状態を確認してください。", e);
     }
   }
 
