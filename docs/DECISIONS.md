@@ -220,4 +220,4 @@
 ## CI と依存関係
 
 - ブランチ保護の必須チェックは、集約ジョブ `ci-result` に一本化する
-- Dependabot は alerts と security updates だけを使い、npm の version updates は使わない
+- Dependabot は alerts と security updates に加えて、GitHub Actions と Docker の version updates を使う。npm の version updates は使わない

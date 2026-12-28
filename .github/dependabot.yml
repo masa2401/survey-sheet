@@ -11,3 +11,21 @@ updates:
         update-types:
           - "minor"
           - "patch"
+  - package-ecosystem: "docker"
+    directories:
+      - "/vue-frontend"
+      - "/spring-backend"
+    schedule:
+      interval: "weekly"
+    groups:
+      docker-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    # Node と Java のメジャーバージョンは、.nvmrc と .java-version に合わせて手動で更新する
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"

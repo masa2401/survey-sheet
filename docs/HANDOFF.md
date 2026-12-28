@@ -144,7 +144,8 @@
 ## リポジトリの設定
 
 - `main` はブランチ保護がある（PR 必須、必須チェックは `ci-result`）
-- Dependabot は alerts と security updates を有効にしている。version updates は GitHub Actions だけ（`dependabot.yml`）
+- Dependabot は alerts と security updates を有効にしている。version updates は GitHub Actions と Docker だけ（`dependabot.yml`）
+  - Docker の対象は、`vue-frontend` と `spring-backend` の Dockerfile。メジャーバージョンの更新は対象外
 
 ## 依存関係
 
