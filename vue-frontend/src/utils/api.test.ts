@@ -23,7 +23,7 @@ const mockProblem = (status: number, type: string, extra = {}) =>
 const mockNetworkError = () =>
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
 
-/** プロキシなどが返す、JSON でないエラー */
+/** プロキシなどが返す、JSON 以外のエラー */
 const mockHtmlError = (status: number) =>
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html></html>', { status }))
 
@@ -35,7 +35,7 @@ const REQUEST: SaveSheetRequest = {
 }
 
 describe('fetchDefinition', () => {
-  it('定義の API を相対のパスで呼び、応答をそのまま返す', async () => {
+  it('定義の API を相対パスで呼び出し、応答をそのまま返す', async () => {
     const fetchSpy = mockFetch(testDefinition)
 
     expect(await fetchDefinition()).toEqual(testDefinition)
@@ -55,13 +55,13 @@ describe('fetchDefinition', () => {
   })
 })
 
-describe('シートを送る API', () => {
+describe('シートを送信する API', () => {
   it.each([
     ['previewSheet', previewSheet, '/api/sheets/preview'],
     ['shareSheet', shareSheet, '/api/sheets/share'],
     ['requestCsv', requestCsv, '/api/sheets/csv'],
     ['requestPdf', requestPdf, '/api/sheets/pdf'],
-  ])('%s は %s に JSON で送り、応答をそのまま返す', async (_, send, path) => {
+  ])('%s は %s に JSON を送信し、応答をそのまま返す', async (_, send, path) => {
     const data = { id: 'sheet-1' }
     const fetchSpy = mockFetch(data)
 
@@ -73,22 +73,22 @@ describe('シートを送る API', () => {
     })
   })
 
-  it('バージョンが違うエラーは versionMismatch を返す', async () => {
+  it('バージョンが異なるエラーの場合、versionMismatch を返す', async () => {
     mockProblem(409, '/problems/version-mismatch')
     expect(await shareSheet(REQUEST)).toEqual({ status: 'versionMismatch' })
   })
 
-  it('冪等キーの食い違いのエラーは keyConflict を返す', async () => {
+  it('冪等キーが競合するエラーの場合、keyConflict を返す', async () => {
     mockProblem(422, '/problems/idempotency-key-conflict')
     expect(await shareSheet(REQUEST)).toEqual({ status: 'keyConflict' })
   })
 
-  it('種類の無いエラーは、ステータスコードが同じでも error を返す', async () => {
+  it('種類の無いエラーの場合、ステータスコードが同じでも error を返す', async () => {
     mockProblem(409, 'about:blank')
     expect(await shareSheet(REQUEST)).toEqual({ status: 'error' })
   })
 
-  it('JSON でないエラーと通信のエラーは error を返す', async () => {
+  it('JSON 以外のエラーと通信エラーの場合、error を返す', async () => {
     mockHtmlError(502)
     expect(await shareSheet(REQUEST)).toEqual({ status: 'error' })
 
@@ -109,7 +109,7 @@ describe('fetchSheet', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/sheets/sheet-1')
   })
 
-  it('共有 URL の ID は、パスの区切りとして読まれないように送る', async () => {
+  it('共有 URL の ID は、パスの区切りとして解釈されないようにエンコードして送信する', async () => {
     const fetchSpy = mockProblem(404, '/problems/sheet-not-found')
 
     await fetchSheet('../survey')
@@ -117,17 +117,17 @@ describe('fetchSheet', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/sheets/..%2Fsurvey')
   })
 
-  it('期限切れは expired と日数を返す', async () => {
+  it('期限切れの場合、expired と日数を返す', async () => {
     mockProblem(410, '/problems/sheet-expired', { expiryDays: 5 })
     expect(await fetchSheet('sheet-1')).toEqual({ status: 'expired', expiryDays: 5 })
   })
 
-  it('シートが無いエラーは notFound を返す', async () => {
+  it('シートが無い場合、notFound を返す', async () => {
     mockProblem(404, '/problems/sheet-not-found')
     expect(await fetchSheet('sheet-1')).toEqual({ status: 'notFound' })
   })
 
-  it('そのほかのエラーと通信のエラーは error を返す', async () => {
+  it('その他のエラーと通信エラーの場合、error を返す', async () => {
     mockHtmlError(404)
     expect(await fetchSheet('sheet-1')).toEqual({ status: 'error' })
 
@@ -144,12 +144,12 @@ describe('fetchPdfStatus', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/sheets/sheet-1/pdf/status')
   })
 
-  it('4xx は、やり直しても変わらないので failed を返す', async () => {
+  it('4xx の場合、再試行しても結果が変わらないため failed を返す', async () => {
     mockProblem(410, '/problems/sheet-expired', { expiryDays: 5 })
     expect(await fetchPdfStatus('sheet-1')).toBe('failed')
   })
 
-  it('5xx と通信のエラーは unavailable を返す', async () => {
+  it('5xx と通信エラーの場合、unavailable を返す', async () => {
     mockHtmlError(503)
     expect(await fetchPdfStatus('sheet-1')).toBe('unavailable')
 

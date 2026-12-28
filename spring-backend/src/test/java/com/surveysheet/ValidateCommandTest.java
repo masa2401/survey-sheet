@@ -37,7 +37,7 @@ class ValidateCommandTest {
   }
 
   @Test
-  @DisplayName("間違いが無ければ、アプリの名前を添えて伝え、0 で終わる")
+  @DisplayName("間違いが無い場合、アプリの名前を含むメッセージを出力して終了コード 0 を返す")
   void passesValidFiles() {
     assertThat(run(SAMPLE_DIR)).isZero();
     assertThat(out()).isEqualTo("定義ファイル（スキルシート作成ページ）に、問題はありません。\n");
@@ -45,7 +45,7 @@ class ValidateCommandTest {
   }
 
   @Test
-  @DisplayName("間違いがあれば、起動時と同じ一覧を出し、1 で終わる")
+  @DisplayName("間違いがある場合、起動時と同じエラーの一覧を出力して終了コード 1 を返す")
   void reportsErrors(@TempDir Path dir) throws IOException {
     Files.writeString(dir.resolve("survey.json"), "{}");
     Files.writeString(dir.resolve("display.json"), "{}");
@@ -69,7 +69,7 @@ class ValidateCommandTest {
   }
 
   @Test
-  @DisplayName("定義ファイルを読めないときも、起動時と同じ文を出す")
+  @DisplayName("SURVEY_DIR が未設定の場合、起動時と同じメッセージを出力して終了コード 1 を返す")
   void reportsStartupMessage() {
     assertThat(run("")).isEqualTo(1);
     assertThat(err()).isEqualTo("環境変数 SURVEY_DIR が設定されていません。定義ファイルを置いたフォルダを指定してください。\n");

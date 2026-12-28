@@ -41,7 +41,7 @@ const handleCopy = async (): Promise<void> => {
   showCopied()
 }
 
-// 既定では URL の欄に当たるので、次に押すボタンへ移す
+// 既定では URL の入力欄にフォーカスが移るため、次に押すコピーボタンへ移す
 const focusCopyButton = (event: Event): void => {
   event.preventDefault()
   copyButton.value?.$el.focus()
@@ -50,7 +50,7 @@ const focusCopyButton = (event: Event): void => {
 
 <template>
   <Dialog v-model:open="open">
-    <!-- 説明の文を置かないので、存在しない要素を指す aria-describedby を外す -->
+    <!-- 説明文を表示しないため、存在しない要素を参照する aria-describedby を外す -->
     <DialogContent
       :show-close-button="false"
       :aria-describedby="undefined"

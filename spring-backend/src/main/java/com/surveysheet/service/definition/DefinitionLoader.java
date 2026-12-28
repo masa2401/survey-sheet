@@ -16,7 +16,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * survey.json と display.json から、定義を作る。
- * 起動時・検証コマンド・テストから同じ処理を呼ぶ
+ * 起動時・検証コマンド・テストで共通の処理を使う
  */
 public final class DefinitionLoader {
 
@@ -39,7 +39,7 @@ public final class DefinitionLoader {
     }
   }
 
-  /** SURVEY_DIR のフォルダの定義ファイルを読む。読めないときや間違いがあるときは、起動を止める文で投げる */
+  /** SURVEY_DIR のフォルダの定義ファイルを読み込む。読み込めない場合や間違いがある場合は、StartupException を投げる */
   public Definition loadFrom(String surveyDir) {
     if (surveyDir.isBlank()) {
       throw new StartupException("環境変数 SURVEY_DIR が設定されていません。定義ファイルを置いたフォルダを指定してください。");
@@ -73,7 +73,7 @@ public final class DefinitionLoader {
 
     JsonNode survey = parser.parse(SURVEY_FILE, surveyBytes, errors);
     if (survey != null) {
-      // コードの規則は、スキーマで形が確かめられた定義にだけ使う
+      // コードによる規則は、スキーマの検証を通過した定義にだけ適用する
       List<Violation> schemaViolations = surveySchema.validate(survey);
       List<Violation> violations = schemaViolations.isEmpty() ? SurveyRules.check(survey) : schemaViolations;
       errors.addAll(toErrors(SURVEY_FILE, violations, survey, pathsOf(schemaViolations)));
@@ -94,7 +94,7 @@ public final class DefinitionLoader {
         DisplayDefaults.apply(display, selectableGroups)));
   }
 
-  /** 版は、BOM を取り除いた後の survey.json のバイト列の SHA-256（16進の小文字） */
+  /** バージョンは、BOM を取り除いた後の survey.json のバイト列の SHA-256（16進の小文字） */
   static String version(byte[] surveyBytes) {
     try {
       MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -110,7 +110,7 @@ public final class DefinitionLoader {
         .collect(Collectors.toSet());
   }
 
-  /** invalid は、スキーマのエラーがある値の場所。その値は、名前として括弧に添えない */
+  /** invalid は、スキーマのエラーがある値の場所。その値は、括弧内の名前に使わない */
   private static List<DefinitionError> toErrors(String file, List<Violation> violations, JsonNode survey,
       Set<KeyPath> invalid) {
     return violations.stream()
@@ -121,8 +121,8 @@ public final class DefinitionLoader {
         .toList();
   }
 
-  // 名前（グループの名前・設問の見出し）は、survey.json のエラーにだけ添える。
-  // 値が文字列で、その値自体にスキーマのエラーが無い階層だけを括弧に入れる
+  // 名前（グループの名前・設問の見出し）は、survey.json のエラーにだけ付ける。
+  // 値が文字列で、その値自体にスキーマのエラーが無い階層だけを括弧内に含める
   private static String location(KeyPath path, JsonNode survey, Set<KeyPath> invalid) {
     if (path.isRoot()) {
       return "";

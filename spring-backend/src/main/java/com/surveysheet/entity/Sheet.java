@@ -17,7 +17,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** 保存したシート。行の追加は SheetRepository.insertIfAbsent で行い、保存した後は変えない */
+/** 保存したシート。行の追加は SheetRepository.insertIfAbsent で行い、保存後は変更しない */
 @Entity
 @Immutable
 @Table(name = "sheets")

@@ -14,7 +14,7 @@ import com.surveysheet.exception.StartupException;
 class PdfConfigTest {
 
   @Test
-  @DisplayName("同時に頼む数をスレッドの数（コア数と最大数の両方）に、順番を待てる数を待ち行列の数にする")
+  @DisplayName("同時リクエスト数をスレッド数（コア数と最大数の両方）に、キューの上限をキューの容量に設定する")
   void configuresExecutor() {
     ThreadPoolTaskExecutor executor = new PdfConfig().pdfExecutor(" 3 ", "0");
 
@@ -25,7 +25,7 @@ class PdfConfigTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "0", "7", "a", "" })
-  @DisplayName("PDF_MAX_CONCURRENCY が 1〜6 の整数でなければ、起動を止める")
+  @DisplayName("PDF_MAX_CONCURRENCY が 1〜6 の整数でない場合、起動を止める")
   void rejectsInvalidConcurrency(String value) {
     assertThatThrownBy(() -> new PdfConfig().pdfExecutor(value, "10"))
         .isInstanceOf(StartupException.class)
@@ -34,7 +34,7 @@ class PdfConfigTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "-1", "101", "1.5" })
-  @DisplayName("PDF_MAX_QUEUE_SIZE が 0〜100 の整数でなければ、起動を止める")
+  @DisplayName("PDF_MAX_QUEUE_SIZE が 0〜100 の整数でない場合、起動を止める")
   void rejectsInvalidQueueSize(String value) {
     assertThatThrownBy(() -> new PdfConfig().pdfExecutor("2", value))
         .isInstanceOf(StartupException.class)

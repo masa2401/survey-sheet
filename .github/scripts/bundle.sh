@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 管理者に渡す設定ファイル一式（survey-sheet.zip と survey-sheet.tar.gz）を作る
+# 管理者に渡す設定ファイル一式（survey-sheet.zip と survey-sheet.tar.gz）を作成する
 # 使い方：bundle.sh <イメージの名前:バージョン> <出力先（まだ無いフォルダ）>
 set -euo pipefail
 

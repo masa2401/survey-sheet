@@ -22,7 +22,7 @@ public class SheetUrls {
       throw new StartupException("環境変数 PUBLIC_URL が設定されていません。利用者が開く画面の URL（例：https://survey.example.com）を指定してください。");
     }
     this.base = parse("PUBLIC_URL", publicUrl);
-    // 未設定なら、描画役も利用者と同じ URL を開く
+    // 未設定の場合、描画役も利用者と同じ URL を開く
     this.pdfPageBase = pdfPageUrl.isBlank() ? base : parse("PDF_PAGE_URL", pdfPageUrl);
   }
 
@@ -55,8 +55,8 @@ public class SheetUrls {
         return trimmed.replaceAll("/+$", "");
       }
     } catch (URISyntaxException e) {
-      // 下の例外にまとめる
+      // http・https 以外の URL と同じ例外を、この後で投げる
     }
-    throw new StartupException(name + " は、http か https で始まる URL にしてください（今の値：" + value + "）。");
+    throw new StartupException(name + " は、http か https で始まる URL にしてください（現在の値：" + value + "）。");
   }
 }

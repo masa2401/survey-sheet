@@ -24,7 +24,7 @@ import tools.jackson.core.JsonPointer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** クラスパスの schema/ にある JSON Schema で検証し、違反を日本語の文にする */
+/** クラスパスの schema/ にある JSON Schema で検証し、違反を日本語のメッセージに変換する */
 final class SchemaValidator {
 
   private static final SchemaRegistry REGISTRY = SchemaRegistry.withDialect(
@@ -59,7 +59,7 @@ final class SchemaValidator {
 
   static SchemaValidator load(String schemaFile) {
     String resource = "schema/" + schemaFile;
-    // スキーマの $id は相対の名前なので、置き場所を基準として渡す
+    // スキーマの $id は相対パスなので、クラスパス上の場所を基準の URI として渡す
     return new SchemaValidator(REGISTRY.getSchema(SchemaLocation.of(CLASSPATH + resource), read(resource)));
   }
 
@@ -75,7 +75,7 @@ final class SchemaValidator {
   }
 
   List<Violation> validate(JsonNode instance) {
-    // 同じ規則が $ref の先と元の両方で違反になることがあるので、場所と文が同じものはまとめる
+    // 同じ規則が $ref の参照元と参照先の両方で違反になる場合があるため、場所とメッセージが同じものは1件にまとめる
     Set<Violation> violations = new LinkedHashSet<>();
     for (Error error : schema.validate(instance)) {
       violations.add(Violation.at(toKeyPath(error.getInstanceLocation()), message(error)));
@@ -89,7 +89,7 @@ final class SchemaValidator {
     return switch (error.getKeyword()) {
       case "required" -> "「" + DefinitionError.visible(error.getProperty()) + "」のキーがありません。";
       case "additionalProperties" -> "「" + DefinitionError.visible(error.getProperty())
-          + "」というキーは使えません。書き間違いがないか確かめてください。";
+          + "」というキーは使えません。書き間違いがないか確認してください。";
       case "type" -> TYPE_NAMES.getOrDefault(String.valueOf(args[1]), String.valueOf(args[1])) + "で書いてください。";
       case "minItems" -> countNoun(error) + "が" + instance.size() + "件です。" + args[0] + "件以上にしてください。";
       case "maxItems" -> countNoun(error) + "が" + instance.size() + "件あります。" + args[0] + "件までにしてください。";
@@ -134,7 +134,7 @@ final class SchemaValidator {
     return pointer == null ? documentOf(location) : documentOf(location).at(pointer);
   }
 
-  // $ref の先が別のファイルのことがあるので、違反した規則のあるファイルを読む
+  // $ref の参照先が別のファイルの場合があるため、違反した規則が書かれているファイルを読み込む
   private static JsonNode documentOf(SchemaLocation location) {
     return read(location.getAbsoluteIri().toString().substring(CLASSPATH.length()));
   }

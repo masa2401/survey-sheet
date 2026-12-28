@@ -14,7 +14,7 @@ describe('getIdFromQuery', () => {
   })
 
   it.each<LocationQuery>([{}, { id: null }, { valid: 'x' }])(
-    'id が無ければ null を返す（%o）',
+    'id が無い場合、null を返す（%o）',
     (query) => {
       expect(getIdFromQuery(query)).toBeNull()
     },
@@ -41,7 +41,7 @@ describe('copyFromInput', () => {
 
   const stubClipboard = (clipboard: unknown) => vi.stubGlobal('navigator', { clipboard })
 
-  it('標準の方法でコピーできれば、それだけで終える', async () => {
+  it('Clipboard API でコピーできた場合、execCommand は使わない', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     stubClipboard({ writeText })
 
@@ -51,9 +51,9 @@ describe('copyFromInput', () => {
   })
 
   it.each([
-    ['HTTPS でなく、標準の方法が無い', undefined],
-    ['標準の方法が断られた', { writeText: vi.fn().mockRejectedValue(new Error('denied')) }],
-  ])('%s ときは、入力欄を選択してコピーする', async (_, clipboard) => {
+    ['HTTPS でないため Clipboard API を使えない', undefined],
+    ['Clipboard API が拒否された', { writeText: vi.fn().mockRejectedValue(new Error('denied')) }],
+  ])('%s場合、入力欄を選択して execCommand でコピーする', async (_, clipboard) => {
     stubClipboard(clipboard)
     execCommand.mockImplementation(() => {
       expect(input).toHaveFocus()
@@ -65,7 +65,7 @@ describe('copyFromInput', () => {
     expect(execCommand).toHaveBeenCalledExactlyOnceWith('copy')
   })
 
-  it('どちらの方法でもコピーできなければ false を返す', async () => {
+  it('どちらの方法でもコピーできない場合、false を返す', async () => {
     stubClipboard(undefined)
     execCommand.mockReturnValue(false)
 

@@ -31,7 +31,7 @@
   </scm>
   <properties>
     <java.version>25</java.version>
-    <!-- 上げるときは schema/icons.schema.json も揃える（IconSchemaTest が確かめる） -->
+    <!-- バージョンを上げる場合は schema/icons.schema.json も更新する（一致は IconSchemaTest で検証する） -->
     <font-awesome.version>7.3.1</font-awesome.version>
   </properties>
   <dependencies>
@@ -146,7 +146,7 @@
           </annotationProcessorPaths>
         </configuration>
       </plugin>
-      <!-- 依存に入れるとパッケージ全体が含まれるので、アイコンの SVG とライセンスだけを取り出す -->
+      <!-- 依存関係に追加するとパッケージ全体が含まれるため、アイコンの SVG とライセンスだけを取り出す -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>
@@ -171,7 +171,7 @@
           </execution>
         </executions>
       </plugin>
-      <!-- 同梱するライブラリのライセンスの一覧（THIRD-PARTY.txt）を target/licenses に作る -->
+      <!-- 同梱するライブラリのライセンスの一覧（THIRD-PARTY.txt）を target/licenses に生成する -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>license-maven-plugin</artifactId>

@@ -38,7 +38,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("定義と照合して文言を付け、リクエストの順によらず定義の順に並べる")
+  @DisplayName("定義と照合して文言を付け、リクエストの順に関係なく定義の順に並べる")
   void assemblesInDefinitionOrder() {
     Answer answer = AnswerAssembler.assemble(SURVEY, List.of(
         group("eng", question(1, item(1, 5))),
@@ -53,7 +53,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("項目の無いグループと設問は、断らずに読み飛ばす")
+  @DisplayName("項目の無いグループと設問は、拒否せずに無視する")
   void skipsEmptyGroupsAndQuestions() {
     Answer answer = AnswerAssembler.assemble(SURVEY, List.of(
         group("common", question(1, item(1, 2)), question(2)),
@@ -65,7 +65,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("読み飛ばした後に項目が1つも残らなければ、断る")
+  @DisplayName("項目の無いグループと設問を除いて項目が1つも残らない場合、拒否する")
   void rejectsWithoutItems() {
     assertThatThrownBy(() -> AnswerAssembler.assemble(SURVEY, List.of(group("common", question(1)), group("eng"))))
         .isInstanceOf(InvalidRequestException.class)
@@ -73,7 +73,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("定義に無いグループを断る")
+  @DisplayName("定義に無いグループを拒否する")
   void rejectsUnknownGroup() {
     assertThatThrownBy(() -> AnswerAssembler.assemble(SURVEY, List.of(group("pm", question(1, item(1, 3))))))
         .isInstanceOf(InvalidRequestException.class)
@@ -81,7 +81,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("定義に無い設問の番号を断る（項目が無くても断る）")
+  @DisplayName("定義に無い設問の番号を拒否する（項目が無い場合も拒否する）")
   void rejectsUnknownQuestion() {
     assertThatThrownBy(() -> AnswerAssembler.assemble(SURVEY, List.of(
         group("common", question(1, item(1, 3)), question(3)))))
@@ -90,7 +90,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("定義に無い項目の番号を断る")
+  @DisplayName("定義に無い項目の番号を拒否する")
   void rejectsUnknownItem() {
     assertThatThrownBy(() -> AnswerAssembler.assemble(SURVEY, List.of(group("common", question(1, item(0, 3))))))
         .isInstanceOf(InvalidRequestException.class)
@@ -98,7 +98,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("同じグループの重複を断る")
+  @DisplayName("同じグループの重複を拒否する")
   void rejectsDuplicateGroup() {
     assertThatThrownBy(() -> AnswerAssembler.assemble(SURVEY, List.of(
         group("eng", question(1, item(1, 3))), group("eng"))))
@@ -107,7 +107,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("同じ設問の重複を断る")
+  @DisplayName("同じ設問の重複を拒否する")
   void rejectsDuplicateQuestion() {
     assertThatThrownBy(() -> AnswerAssembler.assemble(SURVEY, List.of(
         group("common", question(1, item(1, 3)), question(1, item(2, 3))))))
@@ -116,7 +116,7 @@ class AnswerAssemblerTest {
   }
 
   @Test
-  @DisplayName("同じ項目の重複を断る")
+  @DisplayName("同じ項目の重複を拒否する")
   void rejectsDuplicateItem() {
     assertThatThrownBy(() -> AnswerAssembler.assemble(SURVEY, List.of(
         group("common", question(1, item(1, 3), item(1, 4))))))

@@ -65,7 +65,7 @@ library.add(
 )
 
 const bootstrap = async () => {
-  // 成功・失敗のどちらでもマウントする。失敗したときは App.vue が失敗の画面を出す
+  // 成功・失敗のどちらでもマウントする。失敗した場合は App.vue がエラー画面を表示する
   await loadDefinition()
   const definition = getDefinition()
   if (definition) document.title = definition.display.appName

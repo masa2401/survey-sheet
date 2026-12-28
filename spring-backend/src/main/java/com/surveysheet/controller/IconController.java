@@ -20,7 +20,7 @@ public class IconController {
 
   private final IconService iconService;
 
-  // SVG はスクリプトを書けるので、URL を直接開かれても動かないようにする
+  // SVG にはスクリプトを含められるため、URL を直接開かれても実行されないようにする
   @GetMapping("/{style}/{fileName}")
   public ResponseEntity<byte[]> get(@PathVariable String style, @PathVariable String fileName) {
     return iconService.read(style, fileName)

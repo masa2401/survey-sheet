@@ -1,9 +1,9 @@
 import type { Definition } from '@/types'
 
 /**
- * テストで使う、定義の API の応答。表示設定はバックエンドの既定値を当てた形にしてある。
+ * テストで使う定義の API の応答。表示設定はバックエンドが既定値を適用した後の値にしている。
  *
- * 部品のテストでは `getDefinition` をモックし、`beforeEach` で毎回この値を入れ直す。
+ * コンポーネントのテストでは `getDefinition` をモックし、`beforeEach` で毎回この値を入れ直す。
  * `restoreMocks: true` でも `vi.mock` の `vi.fn` に差し替えた戻り値（null など）は次のテストに残るため。
  *
  * ```ts

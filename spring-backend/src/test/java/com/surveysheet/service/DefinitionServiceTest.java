@@ -26,7 +26,7 @@ class DefinitionServiceTest {
   }
 
   @Test
-  @DisplayName("SURVEY_DIR が未設定なら、起動を止める")
+  @DisplayName("SURVEY_DIR が未設定の場合、起動を止める")
   void rejectsMissingSurveyDir() {
     assertThatThrownBy(() -> new DefinitionService(""))
         .isInstanceOf(StartupException.class)
@@ -34,7 +34,7 @@ class DefinitionServiceTest {
   }
 
   @Test
-  @DisplayName("SURVEY_DIR のフォルダが無ければ、起動を止める")
+  @DisplayName("SURVEY_DIR のフォルダが無い場合、起動を止める")
   void rejectsMissingDirectory(@TempDir Path dir) {
     String missing = dir.resolve("missing").toString();
 
@@ -44,7 +44,7 @@ class DefinitionServiceTest {
   }
 
   @Test
-  @DisplayName("無いファイルを、まとめて示す")
+  @DisplayName("定義ファイルが無い場合、無いファイルをまとめて示す")
   void rejectsMissingFiles(@TempDir Path dir) {
     assertThatThrownBy(() -> new DefinitionService(dir.toString()))
         .isInstanceOf(StartupException.class)
@@ -52,7 +52,7 @@ class DefinitionServiceTest {
   }
 
   @Test
-  @DisplayName("定義ファイルに間違いがあれば、エラーの一覧で起動を止める")
+  @DisplayName("定義ファイルに間違いがある場合、エラーの一覧を示して起動を止める")
   void rejectsInvalidDefinition(@TempDir Path dir) throws IOException {
     Files.writeString(dir.resolve("survey.json"), "{}");
     Files.writeString(dir.resolve("display.json"), "{}");

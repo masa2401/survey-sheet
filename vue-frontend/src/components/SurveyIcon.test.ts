@@ -7,7 +7,7 @@ const iconOf = (container: Element) =>
   container.querySelector<HTMLElement>('[data-slot="survey-icon"]')
 
 describe('SurveyIcon', () => {
-  it('URL のアイコンを、読み上げの対象から外して出す', () => {
+  it('URL のアイコンを、読み上げの対象外にして表示する', () => {
     const { container } = render(SurveyIcon, {
       props: { url: '/api/icons/solid/pen-to-square.svg' },
     })
@@ -17,7 +17,7 @@ describe('SurveyIcon', () => {
     expect(icon).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('大きさは、使う側の class で決める', () => {
+  it('大きさは、親コンポーネントが指定する class で決まる', () => {
     const { container } = render(SurveyIcon, {
       props: { url: '/api/icons/solid/pen-to-square.svg' },
       attrs: { class: 'size-14' },
@@ -26,7 +26,7 @@ describe('SurveyIcon', () => {
     expect(iconOf(container)).toHaveClass('size-14')
   })
 
-  it('URL が無ければ、何も出さない', () => {
+  it('URL が無い場合、何も表示しない', () => {
     const { container } = render(SurveyIcon, { props: { url: null } })
 
     expect(iconOf(container)).toBeNull()

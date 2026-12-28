@@ -12,7 +12,7 @@
       "type": "string"
     },
     "alwaysShownGroups": {
-      "description": "全員が回答するグループ（TOP の選択肢には出さず、回答ページに必ず表示する）",
+      "description": "全員が回答するグループ（TOP の選択肢には表示せず、回答ページに必ず表示する）",
       "type": "array",
       "maxItems": 10,
       "items": { "$ref": "#/$defs/alwaysShownGroup" }

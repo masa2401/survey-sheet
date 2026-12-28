@@ -7,7 +7,7 @@ describe('waitForImages', () => {
     vi.unstubAllGlobals()
   })
 
-  it('すべての画像が、読めても読めなくても終わるまで待つ', async () => {
+  it('読み込みの成否に関係なく、すべての画像の処理が終わるまで待つ', async () => {
     const images: { src: string; onload: () => void; onerror: () => void }[] = []
     vi.stubGlobal(
       'Image',
@@ -34,7 +34,7 @@ describe('waitForImages', () => {
     expect(done).toHaveBeenCalledOnce()
   })
 
-  it('画像が無ければ、すぐに終わる', async () => {
+  it('画像が無い場合、すぐに完了する', async () => {
     await expect(waitForImages([])).resolves.toBeUndefined()
   })
 })

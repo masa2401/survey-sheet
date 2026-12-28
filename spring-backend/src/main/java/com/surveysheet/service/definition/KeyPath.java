@@ -3,7 +3,7 @@ package com.surveysheet.service.definition;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 定義ファイルの中の場所。要素はキー（String）か、配列の番号（Integer） */
+/** 定義ファイルの中の場所。要素はキー（String）か、配列のインデックス（Integer） */
 record KeyPath(List<Object> parts) {
 
   static final KeyPath ROOT = new KeyPath(List.of());
@@ -24,7 +24,7 @@ record KeyPath(List<Object> parts) {
     return parts.isEmpty();
   }
 
-  /** 番号は0から数え、`a[0].b` の形で書く */
+  /** インデックスは0始まりで、`a[0].b` の形式で表す */
   @Override
   public String toString() {
     StringBuilder sb = new StringBuilder();

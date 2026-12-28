@@ -51,9 +51,9 @@ const router = createRouter({
 // ─── ナビゲーションガードの設定 ──────────────────────────────────────────
 const isSharedView = (to: RouteLocationNormalized): boolean => Boolean(getIdFromQuery(to.query))
 
-// 読み込みに失敗したときは、どの URL でも失敗の画面を出すので、どのガードも URL を変えない
+// 定義の読み込みに失敗した場合は、どの URL でもエラー画面を表示するため、どのガードも URL を変更しない
 
-/** 版が変わって回答を初期値に戻したときは、入力を TOP からやり直させる。共有ビューは自分の回答を使わないので除く */
+/** バージョンが変わって回答を初期値に戻した場合は、TOP へリダイレクトする。共有ビューは自分の回答を使わないため対象外とする */
 export const versionResetGuard: NavigationGuard = (to, _from, next) => {
   if (getDefinition() && wasReset() && to.path !== ROUTES.TOP && !isSharedView(to)) {
     next(ROUTES.TOP)
@@ -62,7 +62,7 @@ export const versionResetGuard: NavigationGuard = (to, _from, next) => {
   next()
 }
 
-/** 回答ページは、表示するグループ（全員が回答するグループと、選んだグループ）が無ければ TOP へ移す */
+/** 回答ページは、表示するグループ（全員が回答するグループと、選んだグループ）が無い場合、TOP へリダイレクトする */
 export const visibleGroupsGuard: NavigationGuard = (to, _from, next) => {
   const definition = getDefinition()
   if (definition && to.meta.requiresGroups) {
@@ -78,7 +78,7 @@ export const visibleGroupsGuard: NavigationGuard = (to, _from, next) => {
   next()
 }
 
-/** 結果ページは、評価まで済んだ項目が1つも無ければ TOP へ移す */
+/** 結果ページは、評価まで済んだ項目が1つも無い場合、TOP へリダイレクトする */
 export const requiresAnswersGuard: NavigationGuard = (to, _from, next) => {
   if (!getDefinition()) {
     next()

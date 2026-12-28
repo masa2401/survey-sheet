@@ -31,14 +31,14 @@ describe('QuestionSection', () => {
     setActivePinia(createPinia())
   })
 
-  it('見出しを Q 番号つきで出し、設問の文を出す', () => {
+  it('Q 番号付きの見出しと、回答方法の案内を表示する', () => {
     renderSection({ questionNumber: 3 })
 
     expect(screen.getByRole('heading', { name: 'Q3. ツール' })).toBeInTheDocument()
     expect(screen.getByText('使ったことのあるツールを選んでください。')).toBeInTheDocument()
   })
 
-  it('項目の数だけ、チェックボックスを出す', () => {
+  it('項目の数だけ、チェックボックスを表示する', () => {
     renderSection()
 
     expect(screen.getAllByRole('checkbox')).toHaveLength(2)
@@ -67,7 +67,7 @@ describe('QuestionSection', () => {
     expect(screen.getByRole('radio', { name: '評価 2: やや低い' })).toBeChecked()
   })
 
-  it('指摘した項目のうち、いまも評価が未選択のものだけに警告を出す', () => {
+  it('送信時にエラーになった項目のうち、現在も評価が未選択のものだけに警告を表示する', () => {
     const store = useAnswerStore()
     store.setItemChecked(TOOL_A, true)
     store.setItemChecked(TOOL_B, true)
@@ -77,7 +77,7 @@ describe('QuestionSection', () => {
     expect(screen.getAllByText(WARNING_TEXT)).toHaveLength(1)
   })
 
-  it('指摘が無ければ、評価が未選択でも警告を出さない', () => {
+  it('送信時にエラーになった項目が無い場合、評価が未選択でも警告を表示しない', () => {
     useAnswerStore().setItemChecked(TOOL_A, true)
     renderSection()
 

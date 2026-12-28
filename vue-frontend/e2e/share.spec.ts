@@ -97,7 +97,7 @@ test.describe('URL共有', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SHARE_URL)
   })
 
-  test('保存に失敗した場合はメニューで知らせ、ダイアログは開かない', async ({
+  test('保存に失敗した場合、メニューにエラーを表示し、ダイアログは開かない', async ({
     resultPage,
     page,
   }) => {

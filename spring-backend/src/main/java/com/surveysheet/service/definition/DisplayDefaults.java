@@ -7,7 +7,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** 検証を通った display.json に、既定値を当てる */
+/** 検証を通過した display.json に、既定値を適用する */
 final class DisplayDefaults {
 
   static final String APP_NAME = "アンケート";
@@ -49,7 +49,7 @@ final class DisplayDefaults {
     return MAPPER.treeToValue(merged, Display.class);
   }
 
-  // 選ぶ欄が無い（0件）ときは、見出しを出さないので null にする
+  // 選べるグループが0件の場合は、グループの選択欄を表示しないため null にする
   private static String topHeading(int selectableGroups) {
     return switch (selectableGroups) {
       case 0 -> null;

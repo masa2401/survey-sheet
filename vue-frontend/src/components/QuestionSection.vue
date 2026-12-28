@@ -8,7 +8,7 @@ interface Props {
   groupId: string
   question: Question
   questionNumber: number
-  /** 送信時に指摘した項目の番号 */
+  /** 送信時にエラーになった項目の番号 */
   invalidItemIds?: number[]
 }
 

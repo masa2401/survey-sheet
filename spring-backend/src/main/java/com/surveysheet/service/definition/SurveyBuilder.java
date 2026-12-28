@@ -5,7 +5,7 @@ import java.util.List;
 
 import tools.jackson.databind.JsonNode;
 
-/** 検証を通った survey.json から、番号を振った設問のデータを作る */
+/** 検証を通過した survey.json から、番号を振った設問のデータを作る */
 final class SurveyBuilder {
 
   private SurveyBuilder() {

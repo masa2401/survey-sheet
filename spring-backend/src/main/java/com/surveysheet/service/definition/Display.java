@@ -3,7 +3,7 @@ package com.surveysheet.service.definition;
 import java.util.List;
 import java.util.Map;
 
-/** display.json に既定値を当てた表示設定。値が無い項目（看板が無いときなど）は null にする */
+/** display.json に既定値を適用した表示設定。値が無い項目（バナーが無い場合など）は null にする */
 public record Display(
     String appName,
     String appIcon,

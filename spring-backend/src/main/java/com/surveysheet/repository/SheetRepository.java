@@ -15,7 +15,7 @@ public interface SheetRepository extends JpaRepository<Sheet, UUID> {
 
   Optional<Sheet> findByIdempotencyKey(UUID idempotencyKey);
 
-  /** 同じ冪等キーの行がすでにあれば何もしない。同時に届いたリクエストも、一意の制約で1行にまとまる */
+  /** 同じ冪等キーの行がすでにある場合は何もしない。同時に届いたリクエストも、一意制約により1行にまとまる */
   @Modifying
   @Query(nativeQuery = true, value = """
       insert into sheets (id, idempotency_key, user_name, answer, created_at, expires_at)

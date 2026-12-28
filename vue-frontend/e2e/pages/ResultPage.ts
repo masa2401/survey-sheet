@@ -40,14 +40,13 @@ export class ResultPage {
     this.restartDialog = page.getByRole('alertdialog', { name: '最初からやり直しますか？' })
   }
 
-  /** 共有リンクを開く */
   async gotoShared(): Promise<void> {
     await this.page.goto(SHARED_PAGE)
   }
 
   /**
    * TOP と設問の画面を操作せず、回答をブラウザに直接書き込んで結果ページを開く。
-   * 書き込みはページを読み込むたびに走るので、すでに保存があれば何もしない。
+   * 書き込みはページを読み込むたびに実行されるため、すでに保存されている場合は何もしない。
    */
   async seedAndGoto(answer: SavedAnswer): Promise<void> {
     await this.page.addInitScript(
@@ -59,7 +58,7 @@ export class ResultPage {
     await this.page.goto('/#/result')
   }
 
-  /** 名前を入力し、確定する（「名前を編集する」が出る）まで待つ */
+  /** 名前を入力し、確定する（「名前を編集する」が表示される）まで待つ */
   async fillName(name: string): Promise<void> {
     await this.nameInput.fill(name)
     await this.nameInput.blur()

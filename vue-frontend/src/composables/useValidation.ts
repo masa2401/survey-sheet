@@ -19,7 +19,7 @@ export const useValidation = (groups: ComputedRef<Group[]>) => {
   const store = useAnswerStore()
   const hasAttemptedSubmit = ref<boolean>(false)
 
-  /** 直近の送信時に未完成として指摘した項目。エラー表示の対象をここに固定する */
+  /** 直近の送信時に未完成だった項目。エラー表示の対象をこの項目に固定する */
   const snapshot = ref<IncompleteItem[]>([])
 
   const collectIncomplete = (): IncompleteItem[] =>
@@ -38,8 +38,8 @@ export const useValidation = (groups: ComputedRef<Group[]>) => {
     )
 
   /**
-   * 送信時に指摘した項目のうち、いまも未選択のものだけを返す。
-   * エラーが減る方向のライブ更新は残り、増える方向は次の送信まで起きない。
+   * 直近の送信時に未完成だった項目のうち、現在も評価が未選択のものだけを返す。
+   * 評価を選ぶとエラーはその場で消えるが、新しいエラーは次の送信まで追加されない。
    */
   const validationErrors = computed<ValidationError[]>(() =>
     collectIncomplete()
@@ -53,7 +53,7 @@ export const useValidation = (groups: ComputedRef<Group[]>) => {
     return snapshot.value.length === 0
   }
 
-  /** 指定の設問で指摘済みの項目の番号を返す。いまも未選択かは問わない */
+  /** 指定した設問のうち、直近の送信時に未完成だった項目の番号を返す。現在も未選択かどうかは問わない */
   const getInvalidItemIds = (groupId: string, questionId: number): number[] =>
     snapshot.value
       .filter((flagged) => flagged.groupId === groupId && flagged.questionId === questionId)

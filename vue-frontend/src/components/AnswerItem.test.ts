@@ -25,12 +25,12 @@ describe('AnswerItem', () => {
 
   // ─── 展開 ────────────────────────────────────────────────────
 
-  it('チェックしているときだけ、評価の選択肢を出す', () => {
+  it('チェックしている場合、評価の選択肢を表示する', () => {
     renderAnswerItem({ checked: true })
     expect(screen.getByRole('radiogroup', { name: 'ツールA の評価' })).toBeInTheDocument()
   })
 
-  it('チェックしていないときは、評価の選択肢を出さない', () => {
+  it('チェックしていない場合、評価の選択肢を表示しない', () => {
     renderAnswerItem()
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
   })
@@ -40,7 +40,7 @@ describe('AnswerItem', () => {
     expect(screen.getByRole('checkbox', { name: 'ツールA' })).toBeChecked()
   })
 
-  it('選択肢は尺度の段階の数だけ出し、読み上げに段階の説明を入れる', () => {
+  it('選択肢を尺度の段階の数だけ表示し、アクセシブル名に段階の説明を含める', () => {
     renderAnswerItem({ checked: true })
 
     expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual([
@@ -54,7 +54,7 @@ describe('AnswerItem', () => {
 
   // ─── 入力 ────────────────────────────────────────────────────
 
-  it('チェックボックスを押すと update:checked を出す', async () => {
+  it('チェックボックスを押すと update:checked を発行する', async () => {
     const user = userEvent.setup()
     const { emitted } = renderAnswerItem()
 
@@ -63,7 +63,7 @@ describe('AnswerItem', () => {
     expect(emitted()['update:checked']).toEqual([[true]])
   })
 
-  it('評価を選ぶと、数値で update:value を出す', async () => {
+  it('評価を選ぶと、数値で update:value を発行する', async () => {
     const user = userEvent.setup()
     const { emitted } = renderAnswerItem({ checked: true })
 
@@ -72,19 +72,19 @@ describe('AnswerItem', () => {
     expect(emitted()['update:value']).toEqual([[4]])
   })
 
-  it('選んだ評価に印が付く', () => {
+  it('選んだ評価が選択状態になる', () => {
     renderAnswerItem({ checked: true, value: 2 })
     expect(screen.getByRole('radio', { name: '評価 2: やや低い' })).toBeChecked()
   })
 
   // ─── 警告 ────────────────────────────────────────────────────
 
-  it('invalid のときは、尺度の名前を入れた警告を出す', () => {
+  it('invalid の場合、尺度の名前を含む警告を表示する', () => {
     renderAnswerItem({ checked: true, invalid: true })
     expect(screen.getByText(WARNING_TEXT)).toBeInTheDocument()
   })
 
-  it('invalid でなければ、評価が未選択でも警告を出さない', () => {
+  it('invalid でない場合、評価が未選択でも警告を表示しない', () => {
     renderAnswerItem({ checked: true })
     expect(screen.queryByText(WARNING_TEXT)).not.toBeInTheDocument()
   })

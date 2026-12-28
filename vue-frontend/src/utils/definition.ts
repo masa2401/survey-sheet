@@ -8,7 +8,7 @@ export const loadDefinition = async (): Promise<void> => {
 }
 
 /**
- * 読み込みに失敗したときは null を返す。
- * ファイルの一番上（関数の外）では呼ばない。モジュールの評価は main.ts の読み込みより先なので、常に null になる。
+ * 読み込みに失敗した場合は null を返す。
+ * モジュールのトップレベル（関数の外）では呼ばないこと。main.ts が定義を読み込む前に評価されるため、常に null になる。
  */
 export const getDefinition = (): Definition | null => definition

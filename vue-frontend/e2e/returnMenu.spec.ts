@@ -20,7 +20,7 @@ test.describe('「トップへ戻る」のメニュー', () => {
     await expect(surveyPage.levelRadio('ツールA', 3)).toBeChecked()
   })
 
-  test('「最初からやり直す」を確かめてから押すと、名前と回答が消えてトップへ戻る', async ({
+  test('確認ダイアログで「最初からやり直す」を押すと、名前と回答が消えてトップへ戻る', async ({
     topPage,
     surveyPage,
     resultPage,
@@ -43,7 +43,10 @@ test.describe('「トップへ戻る」のメニュー', () => {
     await expect(resultPage.nameInput).toHaveValue('')
   })
 
-  test('確認で「キャンセル」を押すと、結果ページのまま回答も残る', async ({ resultPage, page }) => {
+  test('確認ダイアログで「キャンセル」を押すと、結果ページのまま回答も残る', async ({
+    resultPage,
+    page,
+  }) => {
     await resultPage.seedAndGoto(buildAnswer('山田太郎'))
     await resultPage.openRestartDialog()
     await resultPage.restartDialog.getByRole('button', { name: 'キャンセル' }).click()

@@ -63,7 +63,7 @@ describe('ReturnMenu', () => {
     await screen.findByRole('alertdialog', { name: '最初からやり直しますか？' })
   }
 
-  it('ボタンを押しただけでは移動せず、2つの戻り方を出す', async () => {
+  it('ボタンを押しただけでは遷移せず、2つの戻り方を表示する', async () => {
     const user = userEvent.setup()
     renderReturnMenu()
 
@@ -76,7 +76,7 @@ describe('ReturnMenu', () => {
     expect(router.currentRoute.value.path).toBe(ROUTES.RESULT)
   })
 
-  it('「そのまま戻る」を選ぶと、名前と回答を残して TOP へ移る', async () => {
+  it('「そのまま戻る」を選ぶと、名前と回答を残して TOP へ遷移する', async () => {
     const user = userEvent.setup()
     renderReturnMenu()
     await openMenu(user)
@@ -87,7 +87,7 @@ describe('ReturnMenu', () => {
     expect(useAnswerStore()).toMatchObject(ANSWER)
   })
 
-  it('「最初からやり直す」を選んだだけでは、確認を出すだけで何も消さない', async () => {
+  it('「最初からやり直す」を選んだだけでは、確認ダイアログを表示するだけで何も消さない', async () => {
     const user = userEvent.setup()
     renderReturnMenu()
 
@@ -98,7 +98,7 @@ describe('ReturnMenu', () => {
     expect(router.currentRoute.value.path).toBe(ROUTES.RESULT)
   })
 
-  it('確認でキャンセルすると、何も消さずに結果ページに残る', async () => {
+  it('確認ダイアログでキャンセルすると、何も消さずに結果ページに残る', async () => {
     const user = userEvent.setup()
     renderReturnMenu()
     await openConfirm(user)
@@ -110,7 +110,7 @@ describe('ReturnMenu', () => {
     expect(router.currentRoute.value.path).toBe(ROUTES.RESULT)
   })
 
-  it('確認を閉じると、フォーカスが「トップへ戻る」のボタンに戻る', async () => {
+  it('確認ダイアログを閉じると、フォーカスが「トップへ戻る」のボタンに戻る', async () => {
     const user = userEvent.setup()
     renderReturnMenu()
     await openConfirm(user)
@@ -120,7 +120,7 @@ describe('ReturnMenu', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'トップへ戻る' })).toHaveFocus())
   })
 
-  it('確認で「最初からやり直す」を押すと、名前と回答を消して TOP へ移る', async () => {
+  it('確認ダイアログで「最初からやり直す」を押すと、名前と回答を消して TOP へ遷移する', async () => {
     const user = userEvent.setup()
     renderReturnMenu()
     await openConfirm(user)

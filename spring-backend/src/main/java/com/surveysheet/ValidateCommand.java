@@ -7,7 +7,7 @@ import com.surveysheet.service.definition.Definition;
 import com.surveysheet.service.definition.DefinitionLoader;
 
 /**
- * 検証コマンド（docker compose run --rm validate）。Spring を起動せず、起動時と同じ処理で定義ファイルを確かめる
+ * 検証コマンド（docker compose run --rm validate）。Spring を起動せず、起動時と同じ処理で定義ファイルを検証する
  */
 final class ValidateCommand {
 
@@ -16,7 +16,7 @@ final class ValidateCommand {
   private ValidateCommand() {
   }
 
-  /** 終了コードを返す。間違いが無ければ 0、あれば 1 */
+  /** 終了コードを返す。間違いが無い場合は 0、ある場合は 1 */
   static int run(String surveyDir, PrintStream out, PrintStream err) {
     try {
       Definition definition = new DefinitionLoader().loadFrom(surveyDir);

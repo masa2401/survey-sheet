@@ -16,7 +16,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import lombok.extern.slf4j.Slf4j;
 
-/** フロントが動きを変えるエラーには type を付ける。それ以外は about:blank のまま */
+/** フロントが処理を分けるエラーには type を設定する。それ以外は about:blank のままにする */
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -68,7 +68,7 @@ public class GlobalExceptionHandler {
     return problem(HttpStatus.BAD_REQUEST, null, message);
   }
 
-  // シートの ID が UUID の形でない場合（共有 URL が途中で切れたときなど）も、シートが無いものとして扱う
+  // シートの ID が UUID の形式でない場合（共有 URL が途中で切れた場合など）も、シートが存在しないものとして扱う
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   public ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
     if (e.getParameter().hasParameterAnnotation(PathVariable.class)) {

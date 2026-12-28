@@ -5,7 +5,7 @@ import { fetchDefinition } from '@/utils/api'
 
 vi.mock('@/utils/api', () => ({ fetchDefinition: vi.fn() }))
 
-// 読み込んだ値はモジュールの変数に残るので、テストごとに読み込み直す
+// 読み込んだ値はモジュールの変数に残るため、テストごとにモジュールを再読み込みする
 const importFresh = () => import('./definition')
 
 describe('definition', () => {
@@ -19,7 +19,7 @@ describe('definition', () => {
     expect(getDefinition()).toBeNull()
   })
 
-  it('読み込みに成功したら、応答を返す', async () => {
+  it('読み込みに成功した場合、応答を返す', async () => {
     vi.mocked(fetchDefinition).mockResolvedValue(testDefinition)
     const { getDefinition, loadDefinition } = await importFresh()
 
@@ -28,7 +28,7 @@ describe('definition', () => {
     expect(getDefinition()).toEqual(testDefinition)
   })
 
-  it('読み込みに失敗したら、null を返す', async () => {
+  it('読み込みに失敗した場合、null を返す', async () => {
     vi.mocked(fetchDefinition).mockResolvedValue(null)
     const { getDefinition, loadDefinition } = await importFresh()
 

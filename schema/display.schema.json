@@ -25,7 +25,7 @@
       "maxLength": 30
     },
     "appIcon": {
-      "description": "ヘッダーのアプリ名の左に出す Font Awesome のアイコン（例：fa-solid fa-laptop）（ブラウザのタブのアイコンは変わらない）",
+      "description": "ヘッダーのアプリ名の左に表示する Font Awesome のアイコン（例：fa-solid fa-laptop）（ブラウザのタブのアイコンは変わらない）",
       "$ref": "icons.schema.json"
     },
     "fileName": {
@@ -78,7 +78,7 @@
       "additionalProperties": false,
       "properties": {
         "banner": {
-          "description": "TOP の上部に表示する看板で、アプリの使い方などを段落ごとに書く（書いたときだけ表示する）",
+          "description": "TOP の上部に表示するバナーで、アプリの使い方などを段落ごとに書く（書かない場合は、選べるグループが0件のときだけ既定の案内を表示する）",
           "type": "array",
           "minItems": 1,
           "maxItems": 5,
@@ -89,7 +89,7 @@
           }
         },
         "heading": {
-          "description": "グループを選ぶ欄の見出し（書かない場合は、選べるグループの件数に合う既定の文を使う）",
+          "description": "グループの選択欄の見出し（書かない場合は、選べるグループの件数に合う既定の文言を使う）",
           "type": "string",
           "$ref": "#/$defs/plainText",
           "maxLength": 60

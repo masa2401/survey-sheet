@@ -83,7 +83,7 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("組み立て：文言つきの回答を、平らな形（groups だけ）で返す")
+  @DisplayName("プレビュー：文言つきの回答を、groups をトップレベルに置いた形で返す")
   void preview() throws Exception {
     when(service.assemble(eq("v1"), anyList())).thenReturn(ANSWER);
 
@@ -124,7 +124,7 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("CSV のダウンロード：UTF-8 の本文と、filename と filename* の両方を書いたファイル名を返す")
+  @DisplayName("CSV のダウンロード：UTF-8 の本文と、filename と filename* の両方を含む Content-Disposition を返す")
   void downloadCsv() throws Exception {
     String content = "\uFEFF\"名前\",\"山田\"";
     when(service.csv(ID)).thenReturn(new SheetCsv("山田_アンケート_2026-12-04.csv", content));
@@ -138,9 +138,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("CSV のダウンロード：期限切れなら 410")
+  @DisplayName("CSV のダウンロード：期限切れの場合、410 を返す")
   void downloadCsvExpired() throws Exception {
-    when(service.csv(ID)).thenThrow(new SheetExpiredException("切れた", 5));
+    when(service.csv(ID)).thenThrow(new SheetExpiredException("期限切れ", 5));
 
     mockMvc.perform(get("/api/sheets/{id}/csv", ID))
         .andExpect(status().isGone())
@@ -171,7 +171,7 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("PDF のダウンロード：PDF の本文と、filename と filename* の両方を書いたファイル名を返す")
+  @DisplayName("PDF のダウンロード：PDF の本文と、filename と filename* の両方を含む Content-Disposition を返す")
   void downloadPdf() throws Exception {
     byte[] content = "%PDF-1.7".getBytes(StandardCharsets.US_ASCII);
     when(pdfService.download(ID)).thenReturn(new SheetPdfService.Download("山田_アンケート_2026-12-04.pdf", content));
@@ -185,9 +185,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("PDF のダウンロード：PDF がまだ無ければ 404。type は pdf-not-ready")
+  @DisplayName("PDF のダウンロード：PDF がまだ無い場合、type が pdf-not-ready の 404 を返す")
   void downloadPdfNotReady() throws Exception {
-    when(pdfService.download(ID)).thenThrow(new PdfNotReadyException("まだ"));
+    when(pdfService.download(ID)).thenThrow(new PdfNotReadyException("未生成"));
 
     mockMvc.perform(get("/api/sheets/{id}/pdf", ID))
         .andExpect(status().isNotFound())
@@ -195,7 +195,7 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("読み出し：名前と文言つきの回答を、平らな形で返す")
+  @DisplayName("シートの取得：名前と文言つきの回答を、userName と groups をトップレベルに置いた形で返す")
   void find() throws Exception {
     Sheet sheet = sheet();
     when(service.findActiveSheet(ID)).thenReturn(sheet);
@@ -208,9 +208,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("シートが無ければ 404。type は sheet-not-found")
+  @DisplayName("シートが無い場合、type が sheet-not-found の 404 を返す")
   void notFound() throws Exception {
-    when(service.findActiveSheet(ID)).thenThrow(new SheetNotFoundException("無い"));
+    when(service.findActiveSheet(ID)).thenThrow(new SheetNotFoundException("シートが無い"));
 
     mockMvc.perform(get("/api/sheets/{id}", ID))
         .andExpect(status().isNotFound())
@@ -218,7 +218,7 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("ID が UUID の形でなくても、シートが無いものとして 404 を返す")
+  @DisplayName("ID が UUID の形式でない場合も、シートが無いものとして 404 を返す")
   void malformedId() throws Exception {
     mockMvc.perform(get("/api/sheets/{id}", "not-a-uuid"))
         .andExpect(status().isNotFound())
@@ -226,9 +226,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("期限切れなら 410。type は sheet-expired で、期限の日数を添える")
+  @DisplayName("期限切れの場合、type が sheet-expired の 410 を、期限の日数とともに返す")
   void expired() throws Exception {
-    when(service.findActiveSheet(ID)).thenThrow(new SheetExpiredException("切れた", 5));
+    when(service.findActiveSheet(ID)).thenThrow(new SheetExpiredException("期限切れ", 5));
 
     mockMvc.perform(get("/api/sheets/{id}", ID))
         .andExpect(status().isGone())
@@ -237,9 +237,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("版が違えば 409。type は version-mismatch")
+  @DisplayName("バージョンが異なる場合、type が version-mismatch の 409 を返す")
   void versionMismatch() throws Exception {
-    when(service.assemble(eq("v1"), anyList())).thenThrow(new VersionMismatchException("違う"));
+    when(service.assemble(eq("v1"), anyList())).thenThrow(new VersionMismatchException("バージョンが異なる"));
 
     mockMvc.perform(postJson("/api/sheets/preview", PREVIEW_BODY))
         .andExpect(status().isConflict())
@@ -247,9 +247,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("同じ冪等キーで中身が違えば 422。type は idempotency-key-conflict")
+  @DisplayName("同じ冪等キーで内容が異なる場合、type が idempotency-key-conflict の 422 を返す")
   void idempotencyKeyConflict() throws Exception {
-    when(service.save(any(SaveSheetRequest.class))).thenThrow(new IdempotencyKeyConflictException("違う"));
+    when(service.save(any(SaveSheetRequest.class))).thenThrow(new IdempotencyKeyConflictException("内容が異なる"));
 
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY))
         .andExpect(status().isUnprocessableContent())
@@ -257,9 +257,9 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("定義との照合や名前の規則に合わなければ 400。type は about:blank（キーを書かない）")
+  @DisplayName("定義と一致しない場合や名前の規則に違反する場合、type が about:blank の 400 を返す（type のキーは省略する）")
   void invalidRequest() throws Exception {
-    when(service.save(any(SaveSheetRequest.class))).thenThrow(new InvalidRequestException("合わない"));
+    when(service.save(any(SaveSheetRequest.class))).thenThrow(new InvalidRequestException("規則に違反"));
 
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY))
         .andExpect(status().isBadRequest())
@@ -267,28 +267,28 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("評価が 1〜5 の外なら 400")
+  @DisplayName("評価が 1〜5 の範囲外の場合、400 を返す")
   void valueOutOfRange() throws Exception {
     mockMvc.perform(postJson("/api/sheets/preview", PREVIEW_BODY.replace("\"value\": 4", "\"value\": 6")))
         .andExpect(status().isBadRequest());
   }
 
   @Test
-  @DisplayName("冪等キーが無ければ 400")
+  @DisplayName("冪等キーが無い場合、400 を返す")
   void missingIdempotencyKey() throws Exception {
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY.replace("\"idempotencyKey\": \"" + KEY + "\",", "")))
         .andExpect(status().isBadRequest());
   }
 
   @Test
-  @DisplayName("名前が空白だけなら 400")
+  @DisplayName("名前が空白だけの場合、400 を返す")
   void blankUserName() throws Exception {
     mockMvc.perform(postJson("/api/sheets/share", SAVE_BODY.replace("\"山田\"", "\"  \"")))
         .andExpect(status().isBadRequest());
   }
 
   @Test
-  @DisplayName("グループが上限（10件）を超えれば 400")
+  @DisplayName("グループが上限（10件）を超える場合、400 を返す")
   void tooManyGroups() throws Exception {
     String group = "{ \"id\": \"g\", \"questions\": [] }";
     String groups = "[" + String.join(",", Collections.nCopies(11, group)) + "]";
@@ -298,7 +298,7 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("本文が 1 MB を超えれば 413")
+  @DisplayName("本文が 1 MB を超える場合、413 を返す")
   void bodyTooLarge() throws Exception {
     String body = "{ \"version\": \"" + "a".repeat(1024 * 1024) + "\", \"groups\": [] }";
 
@@ -307,14 +307,14 @@ class SheetControllerTest {
   }
 
   @Test
-  @DisplayName("JSON として読めない本文は 400")
+  @DisplayName("本文を JSON として解析できない場合、400 を返す")
   void malformedJson() throws Exception {
     mockMvc.perform(postJson("/api/sheets/preview", "{ invalid json"))
         .andExpect(status().isBadRequest());
   }
 
   @Test
-  @DisplayName("未対応のメソッドは、500 ではなく 405")
+  @DisplayName("未対応のメソッドの場合、500 ではなく 405 を返す")
   void unsupportedMethod() throws Exception {
     mockMvc.perform(delete("/api/sheets/{id}", ID))
         .andExpect(status().isMethodNotAllowed());

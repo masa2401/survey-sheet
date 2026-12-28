@@ -201,7 +201,7 @@ describe('useNameCommit', () => {
     expect(onCommit).toHaveBeenLastCalledWith('田中次郎')
   })
 
-  it('commitDraft は、空欄なら何も確定しない', () => {
+  it('commitDraft は、空欄の場合は何も確定しない', () => {
     const onCommit = vi.fn()
     const { draft, phase, commitDraft } = startReediting(onCommit)
     draft.value = ' '
@@ -212,7 +212,7 @@ describe('useNameCommit', () => {
     expect(phase.value).toBe('inputting')
   })
 
-  it('lock は、編集の猶予の途中でも固定する', () => {
+  it('lock は、再編集できる時間の途中でも固定する', () => {
     const { draft, phase, requestCommit, startEdit, lock } = useNameCommit('', {
       onCommit: vi.fn(),
     })

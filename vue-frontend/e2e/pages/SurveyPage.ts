@@ -15,7 +15,7 @@ export class SurveyPage {
     return this.page.getByRole('checkbox', { name: label })
   }
 
-  /** 項目の評価のラジオ。名前は `評価 3: ふつう` の形なので、前方一致で拾う */
+  /** 項目の評価のラジオ。アクセシブル名は `評価 3: ふつう` の形式なので、前方一致で取得する */
   levelRadio(label: string, level: number): Locator {
     return this.page
       .getByRole('radiogroup', { name: `${label} の評価` })

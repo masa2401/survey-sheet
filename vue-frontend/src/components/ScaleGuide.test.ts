@@ -13,7 +13,7 @@ describe('ScaleGuide', () => {
     vi.mocked(getDefinition).mockReturnValue(testDefinition)
   })
 
-  it('尺度の段階ごとに、星と段階の説明を出す', () => {
+  it('尺度の段階ごとに、星と段階の説明を表示する', () => {
     render(ScaleGuide)
 
     expect(screen.getAllByRole('listitem').map((item) => item.textContent?.trim())).toEqual([

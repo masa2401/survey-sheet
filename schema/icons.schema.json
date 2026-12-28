@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "icons.schema.json",
   "title": "アイコンの名前",
-  "$comment": "Font Awesome（無料版）のアイコンの一覧。バックエンドが取り込む版（pom.xml の font-awesome.version）と揃える",
-  "errorMessage": "Font Awesome（無料版）に無いアイコンです。「fa-solid fa-laptop」のように、形（fa-solid・fa-regular・fa-brands）、アイコンの名前の順に書いてください。",
+  "$comment": "Font Awesome（無料版）のアイコンの一覧。バックエンドが取り込むバージョン（pom.xml の font-awesome.version）と揃える",
+  "errorMessage": "Font Awesome（無料版）に無いアイコンです。「fa-solid fa-laptop」のように、スタイル（fa-solid・fa-regular・fa-brands）、アイコンの名前の順に書いてください。",
   "enum": [
     "fa-brands fa-11ty",
     "fa-brands fa-42-group",

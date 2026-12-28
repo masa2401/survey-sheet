@@ -2,7 +2,7 @@ package com.surveysheet.config;
 
 import com.surveysheet.exception.StartupException;
 
-/** 管理者が .env に書く値を読む。読めない値か範囲の外なら、起動を止める */
+/** 管理者が .env に設定する値を整数に変換する。整数でない値や範囲外の値の場合は、起動を止める */
 final class SettingParser {
 
   private SettingParser() {
@@ -15,8 +15,8 @@ final class SettingParser {
         return parsed;
       }
     } catch (NumberFormatException e) {
-      // 下の例外にまとめる
+      // 範囲外の値と同じ例外を、この後で投げる
     }
-    throw new StartupException(name + " は " + min + "〜" + max + " の整数にしてください（今の値：" + value + "）。");
+    throw new StartupException(name + " は " + min + "〜" + max + " の整数にしてください（現在の値：" + value + "）。");
   }
 }

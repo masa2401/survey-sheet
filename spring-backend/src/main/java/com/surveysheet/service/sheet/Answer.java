@@ -2,7 +2,7 @@ package com.surveysheet.service.sheet;
 
 import java.util.List;
 
-/** 文言つきの回答。回答したときの文言ごと、シートの answer の列に保存する */
+/** 文言つきの回答。回答した時点の文言とともに、シートの answer 列に保存する */
 public record Answer(List<Group> groups) {
 
   public record Group(String id, String label, List<Question> questions) {

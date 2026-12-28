@@ -1,6 +1,6 @@
 import type { Definition, PreviewSheetRequest, SaveSheetRequest, SheetGroup } from '@/types'
 
-/** バックエンドがエラーに付ける種類（ProblemDetail の type）のうち、画面の動きを変えるもの */
+/** バックエンドがエラーに設定する種類（ProblemDetail の type）のうち、画面の動作を変えるもの */
 const PROBLEM = {
   VERSION_MISMATCH: '/problems/version-mismatch',
   IDEMPOTENCY_KEY_CONFLICT: '/problems/idempotency-key-conflict',
@@ -14,7 +14,7 @@ const readProblem = async (res: Response): Promise<Problem> => {
   try {
     return (await res.json()) as Problem
   } catch {
-    // バックエンドの手前のプロキシなどが、JSON でないエラーを返すことがある
+    // バックエンドの前段のプロキシなどが、JSON 以外のエラーを返す場合がある
     return {}
   }
 }
@@ -90,7 +90,7 @@ export const fetchSheet = async (id: string): Promise<FetchSheetResult> => {
   }
 }
 
-/** `unavailable` は、通信のエラーと 5xx。一時的な不調とみなし、状態の確認を続けてよい */
+/** `unavailable` は、通信エラーと 5xx。一時的なエラーとみなし、状態の確認を続けてよい */
 export type PdfStatus = 'ready' | 'generating' | 'failed' | 'unavailable'
 
 export const fetchPdfStatus = async (id: string): Promise<PdfStatus> => {

@@ -31,7 +31,7 @@ class GotenbergPdfRendererTest {
   private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
 
   @Test
-  @DisplayName("結果ページの URL と、A4・余白・印刷用の表示・ライトモード・待ち合わせの式を送り、PDF の本文を返す")
+  @DisplayName("結果ページの URL と、A4・余白・印刷用の表示・ライトモード・待機条件の式を送信し、PDF の本文を返す")
   void sendsPageUrlAndOptions() {
     byte[] pdf = "%PDF-1.7".getBytes(StandardCharsets.US_ASCII);
     server.expect(requestTo("http://gotenberg:3000/forms/chromium/convert/url"))
@@ -53,7 +53,7 @@ class GotenbergPdfRendererTest {
   }
 
   @Test
-  @DisplayName("Gotenberg がエラーを返したら、例外を投げる")
+  @DisplayName("Gotenberg がエラーを返した場合、例外を投げる")
   void throwsOnError() {
     server.expect(requestTo("http://gotenberg:3000/forms/chromium/convert/url")).andRespond(withBadRequest());
 
@@ -63,7 +63,7 @@ class GotenbergPdfRendererTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "", "  " })
-  @DisplayName("GOTENBERG_URL が未設定なら、起動を止める")
+  @DisplayName("GOTENBERG_URL が未設定の場合、起動を止める")
   void rejectsMissing(String value) {
     assertThatThrownBy(() -> new GotenbergPdfRenderer(value))
         .isInstanceOf(StartupException.class)
@@ -72,7 +72,7 @@ class GotenbergPdfRendererTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "gotenberg:3000", "ftp://gotenberg", "http://gotenberg:3000/?x=1" })
-  @DisplayName("GOTENBERG_URL が http か https の URL として読めなければ、起動を止める")
+  @DisplayName("GOTENBERG_URL が http・https の URL でない場合、起動を止める")
   void rejectsInvalid(String value) {
     assertThatThrownBy(() -> new GotenbergPdfRenderer(value))
         .isInstanceOf(StartupException.class)

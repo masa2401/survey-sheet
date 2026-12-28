@@ -1,10 +1,10 @@
 # ビルドの context はリポジトリ直下（pom.xml が ../schema を取り込み、画面もビルドするため）
-# 画面と JAR は CPU の種類によらないので、複数の種類のイメージを作るときも、ビルドは1回だけ行う
+# 画面と JAR は CPU アーキテクチャに依存しないため、複数アーキテクチャのイメージを作成する場合も、ビルドは1回だけ行う
 FROM --platform=$BUILDPLATFORM node:24.16.0-alpine AS web
 WORKDIR /web
 
 COPY vue-frontend/package.json vue-frontend/package-lock.json ./
-# CI と同じく npm 12 で入れ、package.json の allowScripts に無いパッケージの install script を実行しない
+# CI と同じく npm 12 でインストールし、package.json の allowScripts に無いパッケージの install script は実行しない
 RUN npm i -g npm@12 && npm ci
 
 COPY vue-frontend/index.html vue-frontend/vite.config.ts vue-frontend/tsconfig.json ./
@@ -21,7 +21,7 @@ RUN ./mvnw dependency:go-offline -B
 
 COPY schema /schema
 COPY spring-backend/src ./src
-# 画面は JAR の static/ に入れ、バックエンドが配る
+# 画面のビルド結果を JAR の static/ に含め、バックエンドから配信する
 COPY --from=web /web/dist ./src/main/resources/static
 RUN ./mvnw clean package -Dmaven.test.skip=true
 
@@ -37,7 +37,7 @@ COPY --from=web /web/dist/third-party-licenses.md licenses/frontend.md
 COPY --from=build /app/target/licenses/THIRD-PARTY.txt licenses/backend.txt
 COPY --from=build /app/target/classes/font-awesome/LICENSE.txt licenses/font-awesome.txt
 
-# compose が、使うアンケートのフォルダを、この場所に渡す
+# compose が、使用するアンケートのフォルダをこのパスにマウントする
 ENV SURVEY_DIR=/app/survey
 
 USER app

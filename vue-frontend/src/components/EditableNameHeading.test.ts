@@ -83,8 +83,8 @@ describe('EditableNameHeading', () => {
   })
 
   it.each([
-    ['変換の途中に届く Enter', { isComposing: true }],
-    ['変換が終わってから届く Enter（Safari）', { isComposing: false, keyCode: 229 }],
+    ['変換中の Enter', { isComposing: true }],
+    ['変換の終了後に発火する Enter（Safari）', { isComposing: false, keyCode: 229 }],
   ])('%s では blur されない', async (_, init) => {
     renderHeading()
     const input = screen.getByRole('textbox')

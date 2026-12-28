@@ -24,7 +24,7 @@ class SheetUrlsTest {
   }
 
   @Test
-  @DisplayName("パスの付いた URL にも置ける")
+  @DisplayName("PUBLIC_URL にパスが含まれる場合、パスを残して組み立てる")
   void keepsPath() {
     assertThat(new SheetUrls("http://localhost:5173/survey", "").share(ID))
         .isEqualTo("http://localhost:5173/survey/#/result?id=" + ID);
@@ -40,7 +40,7 @@ class SheetUrlsTest {
   }
 
   @Test
-  @DisplayName("描画役が開く URL は、PDF_PAGE_URL から、共有 URL と同じ形で組み立てる")
+  @DisplayName("描画役が開く URL は、PDF_PAGE_URL から、共有 URL と同じ形式で組み立てる")
   void buildsPdfPageUrl() {
     assertThat(new SheetUrls("http://localhost:8080", "http://app:8080/").pdfPage(ID))
         .isEqualTo("http://app:8080/#/result?id=" + ID);
@@ -48,7 +48,7 @@ class SheetUrlsTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "", "  " })
-  @DisplayName("PDF_PAGE_URL が未設定なら、PUBLIC_URL と同じにする")
+  @DisplayName("PDF_PAGE_URL が未設定の場合、PUBLIC_URL を使う")
   void usesPublicUrlByDefault(String value) {
     SheetUrls urls = new SheetUrls("https://survey.example.com", value);
 
@@ -57,7 +57,7 @@ class SheetUrlsTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "", "  " })
-  @DisplayName("PUBLIC_URL が未設定なら、起動を止める")
+  @DisplayName("PUBLIC_URL が未設定の場合、起動を止める")
   void rejectsMissing(String value) {
     assertThatThrownBy(() -> new SheetUrls(value, ""))
         .isInstanceOf(StartupException.class)
@@ -67,7 +67,7 @@ class SheetUrlsTest {
   @ParameterizedTest
   @ValueSource(strings = { "survey.example.com", "ftp://survey.example.com", "https://", "https://a.com/?x=1",
       "https://a.com/#/top", "https://a b.com" })
-  @DisplayName("PUBLIC_URL が http か https の URL として読めなければ、起動を止める")
+  @DisplayName("PUBLIC_URL が http・https の URL でない場合、起動を止める")
   void rejectsInvalid(String value) {
     assertThatThrownBy(() -> new SheetUrls(value, ""))
         .isInstanceOf(StartupException.class)
@@ -76,7 +76,7 @@ class SheetUrlsTest {
 
   @ParameterizedTest
   @ValueSource(strings = { "app:8080", "ftp://app", "http://app:8080/#/top" })
-  @DisplayName("PDF_PAGE_URL が http か https の URL として読めなければ、起動を止める")
+  @DisplayName("PDF_PAGE_URL が http・https の URL でない場合、起動を止める")
   void rejectsInvalidPdfPageUrl(String value) {
     assertThatThrownBy(() -> new SheetUrls("https://survey.example.com", value))
         .isInstanceOf(StartupException.class)

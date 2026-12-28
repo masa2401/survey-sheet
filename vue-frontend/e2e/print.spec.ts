@@ -57,7 +57,7 @@ test.describe('印刷スタイル', () => {
     await expect(cards).toHaveCount(3)
     for (const card of await cards.all()) {
       await expect(card).toHaveCSS('background-color', transparent)
-      // Tailwind は、影が無いときも透明な影を並べた値にする
+      // Tailwind は、影が無い場合も透明な影を並べた値を設定する
       const shadow = await card.evaluate((el) => getComputedStyle(el).boxShadow)
       expect(shadow.replaceAll(transparent, '')).not.toMatch(/[a-z]+\(/)
     }

@@ -31,7 +31,7 @@ describe('ShareUrlDialog', () => {
   const urlInput = () => screen.getByRole<HTMLInputElement>('textbox', { name: '共有URL' })
   const copyButton = () => screen.getByRole('button', { name: /コピー/ })
 
-  it('URL を出し、コピーのボタンにフォーカスを当てる。開いただけではコピーしない', async () => {
+  it('URL を表示し、コピーのボタンにフォーカスを移す。開いただけではコピーしない', async () => {
     await renderDialog()
 
     expect(urlInput()).toHaveValue(URL)
@@ -40,7 +40,7 @@ describe('ShareUrlDialog', () => {
     expect(copyFromInput).not.toHaveBeenCalled()
   })
 
-  it('コピーすると「コピー完了」を2秒出し、ダイアログは開いたままにする', async () => {
+  it('コピーすると「コピー完了」を2秒間表示し、ダイアログは開いたままにする', async () => {
     vi.useFakeTimers()
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await renderDialog()
@@ -55,7 +55,7 @@ describe('ShareUrlDialog', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('コピーできなければ、その旨を出して URL を選択し、次に成功したら消す', async () => {
+  it('コピーできない場合、エラーを表示して URL を選択し、次に成功するとエラーを消す', async () => {
     vi.mocked(copyFromInput).mockResolvedValueOnce(false)
     const user = userEvent.setup()
     await renderDialog()
@@ -71,7 +71,7 @@ describe('ShareUrlDialog', () => {
     expect(copyButton()).toHaveTextContent('コピー完了')
   })
 
-  it('「閉じる」で閉じる', async () => {
+  it('「閉じる」を押すと、ダイアログを閉じる', async () => {
     const user = userEvent.setup()
     const { emitted } = await renderDialog()
 

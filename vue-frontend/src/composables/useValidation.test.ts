@@ -38,7 +38,7 @@ describe('useValidation', () => {
     expect(isSubmitDisabled.value).toBe(false)
   })
 
-  it('チェックして評価を選んだ項目だけなら、エラーにならない', () => {
+  it('チェックして評価を選んだ項目だけの場合、エラーにならない', () => {
     const { store, validate, validationErrors } = setup()
     store.setItemChecked(TOOL_A, true)
     store.setItemValue(TOOL_A, 3)
@@ -47,7 +47,7 @@ describe('useValidation', () => {
     expect(validationErrors.value).toEqual([])
   })
 
-  it('チェックして評価が未選択の項目は、グループ名と設問の見出しつきでエラーにする', () => {
+  it('チェックして評価が未選択の項目は、グループ名と設問の見出しを含むエラーになる', () => {
     const { store, validate, validationErrors, hasAttemptedSubmit } = setup()
     store.setItemChecked(TOOL_A, true)
 
@@ -56,14 +56,14 @@ describe('useValidation', () => {
     expect(validationErrors.value).toEqual([{ groupLabel: '共通', questionTitle: 'ツール' }])
   })
 
-  it('表示していないグループの項目は、確かめない', () => {
+  it('表示していないグループの項目は、検証しない', () => {
     const { store, validate } = setup([COMMON])
     store.setItemChecked(LANGUAGE_A, true)
 
     expect(validate()).toBe(true)
   })
 
-  it('送信後に評価を選ぶと、エラーがその場で消え、送信のボタンも押せるようになる', () => {
+  it('送信後に評価を選ぶと、エラーがその場で消え、送信ボタンも押せるようになる', () => {
     const { store, validate, validationErrors, isSubmitDisabled } = setup()
     store.setItemChecked(TOOL_A, true)
     validate()
@@ -75,7 +75,7 @@ describe('useValidation', () => {
     expect(isSubmitDisabled.value).toBe(false)
   })
 
-  it('送信後に新しくチェックした項目は、次の送信までエラーに足さない', () => {
+  it('送信後に新しくチェックした項目は、次の送信までエラーに追加しない', () => {
     const { store, validate, validationErrors } = setup()
     store.setItemChecked(TOOL_A, true)
     validate()
@@ -85,7 +85,7 @@ describe('useValidation', () => {
     expect(validationErrors.value).toHaveLength(1)
   })
 
-  it('指摘した項目のチェックを外すとエラーが消え、入れ直すと再び出る', () => {
+  it('エラーになった項目のチェックを外すとエラーが消え、再度チェックすると再び表示される', () => {
     const { store, validate, validationErrors } = setup()
     store.setItemChecked(TOOL_A, true)
     validate()
@@ -115,7 +115,7 @@ describe('useValidation', () => {
       expect(getInvalidItemIds('first', 1)).toEqual([1])
     })
 
-    it('評価を選んだ後も、指摘した番号を返し続ける', () => {
+    it('評価を選んだ後も、送信時に未完成だった項目の番号を返し続ける', () => {
       const { store, validate, getInvalidItemIds } = setup()
       store.setItemChecked(TOOL_A, true)
       validate()

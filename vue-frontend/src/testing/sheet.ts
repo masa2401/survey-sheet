@@ -1,6 +1,6 @@
 import type { SheetGroup } from '@/types'
 
-/** テストで使う、文言つきの回答。`testDefinition` の項目に回答した形 */
+/** テストで使う、文言つきの回答。`testDefinition` の項目に回答した内容 */
 export const testSheetGroups: SheetGroup[] = [
   {
     id: 'common',

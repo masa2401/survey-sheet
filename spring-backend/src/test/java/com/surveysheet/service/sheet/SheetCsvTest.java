@@ -15,7 +15,7 @@ class SheetCsvTest {
 
   private static final LocalDate DATE = LocalDate.of(2026, 12, 4);
 
-  // 既定値と違う値にして、表示設定から読んでいることを確かめる
+  // 既定値と異なる値にして、表示設定の値を使っていることを検証する
   private static final Display DISPLAY = new Display("アンケート", null, "{name}様_シート_{date}",
       new Display.Scale("習熟度", List.of("段階1", "段階2", "段階3", "段階4", "段階5")),
       Map.of(), new Display.Top(null, null), new Display.Result("{name}のアンケート"), new Display.Csv("スキル"));
@@ -59,7 +59,7 @@ class SheetCsvTest {
   }
 
   @Test
-  @DisplayName("式として読まれる先頭の文字（= + - @ タブ CR）には ' を付ける")
+  @DisplayName("式として解釈される先頭の文字（= + - @ タブ CR）には ' を付ける")
   void escapesFormulaPrefix() {
     SheetCsv csv = SheetCsv.of("=SUM(A1)", answerWithItem("@cmd"), DISPLAY, DATE);
 
@@ -72,7 +72,7 @@ class SheetCsvTest {
   }
 
   @Test
-  @DisplayName("値の中の \" は2つ重ねる")
+  @DisplayName("値に含まれる \" は、2つ重ねてエスケープする")
   void escapesQuotes() {
     SheetCsv csv = SheetCsv.of("山田", answerWithItem("\"引用\""), DISPLAY, DATE);
 
@@ -86,7 +86,7 @@ class SheetCsvTest {
   }
 
   @Test
-  @DisplayName("ファイル名に使えない文字を置き換えるのはファイル名だけで、中身の名前は置き換えない")
+  @DisplayName("名前に含まれる、ファイル名に使えない文字は、ファイル名の中だけで置き換え、CSV の内容では置き換えない")
   void keepsUnsafeCharactersInContent() {
     String name = "a/b\"c";
 
